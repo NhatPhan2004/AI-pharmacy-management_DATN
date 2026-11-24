@@ -9,6 +9,10 @@ import type {
   IProductItem,
 } from '@pharmacy/shared';
 import { Batch } from '../inventory/entities/batch.entity';
+import {
+  ProductStatus,
+  BatchStatus,
+} from '@pharmacy/shared/src/enums/product.enum';
 
 export interface CreateProductUnitDto {
   unitName: string;
@@ -122,19 +126,18 @@ export class ProductsService {
       const minPrice = prices.length ? Math.min(...prices) : 0;
       const maxPrice = prices.length ? Math.max(...prices) : 0;
 
-      let status: 'IN_STOCK' | 'OUT_OF_STOCK' | 'NEAR_EXPIRY' | 'LOW_STOCK' =
-        'IN_STOCK';
+      let status: ProductStatus = ProductStatus.IN_STOCK;
       if (totalQuantityBase === 0) {
-        status = 'OUT_OF_STOCK';
+        status = ProductStatus.OUT_OF_STOCK;
         outOfStockCount++;
       } else if (
         nearestBatch &&
         new Date(nearestBatch.expiryDate) <= nearExpiryDate
       ) {
-        status = 'NEAR_EXPIRY';
+        status = ProductStatus.NEAR_EXPIRY;
         nearExpiryCount++;
       } else if (totalQuantityBase <= (prod.safetyStockThreshold || 20)) {
-        status = 'LOW_STOCK';
+        status = ProductStatus.LOW_STOCK;
         lowStockCount++;
       }
 
@@ -175,6 +178,7 @@ export class ProductsService {
       items,
     };
   }
+
   async getBatchesByProductId(productId: string): Promise<IBatchItem[]> {
     const batchRepo = this.dataSource.getRepository(Batch);
     const batches = await batchRepo.find({
@@ -192,17 +196,17 @@ export class ProductsService {
 
       const qtyRemaining = Number(b.quantityRemaining || 0);
 
-      let status: 'SAFE' | 'DEPLETED' | 'EXPIRED' | 'NEAR_EXPIRY' = 'SAFE';
+      let status: BatchStatus = BatchStatus.SAFE;
       if (qtyRemaining <= 0) {
-        status = 'DEPLETED';
+        status = BatchStatus.DEPLETED;
       } else if (daysUntilExpiry <= 0) {
-        status = 'EXPIRED';
+        status = BatchStatus.EXPIRED;
       } else if (daysUntilExpiry <= 90) {
-        status = 'NEAR_EXPIRY';
+        status = BatchStatus.NEAR_EXPIRY;
       }
 
       let isFefoPriority = false;
-      if (!foundFefo && qtyRemaining > 0 && status !== 'EXPIRED') {
+      if (!foundFefo && qtyRemaining > 0 && status !== BatchStatus.EXPIRED) {
         isFefoPriority = true;
         foundFefo = true;
       }
@@ -278,6 +282,7 @@ export class ProductsService {
       await queryRunner.release();
     }
   }
+
   async createProductWithUnits(input: {
     sku: string;
     name: string;

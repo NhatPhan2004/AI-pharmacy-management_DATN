@@ -64,7 +64,7 @@ export const useAdminDashboard = () => {
       const [overviewRes, ordersRes, nearExpiryRes] = await Promise.allSettled([
         pharmacyApi.getOverview(),
         inventoryApi.getPurchaseOrders(),
-        inventoryApi.getNearExpiryBatches(3650), // Lấy toàn bộ lô còn hạn để tính tổng vốn chính xác
+        inventoryApi.getNearExpiryBatches(3650),
       ]);
 
       const overviewData =
@@ -108,7 +108,6 @@ export const useAdminDashboard = () => {
         );
         const threshold = Number(p.safetyStockThreshold ?? 5);
 
-        // Chỉ tính là sắp hết khi stock <= threshold thực tế và threshold > 0 (hoặc stock === 0)
         if (stock === 0 || (threshold > 0 && stock <= threshold)) {
           lowOutCnt++;
         }
@@ -118,7 +117,6 @@ export const useAdminDashboard = () => {
       setCosmeticCount(cosCnt);
       setLowOrOutStockCount(lowOutCnt);
 
-      // Lấy danh sách tất cả các lô từ nearExpiryRes (hoặc mở rộng phạm vi) để tính tổng vốn tồn kho thực tế chính xác
       const allBatches: INearExpiryBatch[] =
         nearExpiryRes.status === "fulfilled" &&
         Array.isArray(nearExpiryRes.value)
@@ -132,7 +130,6 @@ export const useAdminDashboard = () => {
         { totalValue: number; itemCount: number }
       >();
 
-      // Phân nhóm danh mục tiếng Việt chuẩn xác cho biểu đồ Donut
       for (const batch of allBatches) {
         const qty = Number(batch.quantityRemaining || 0);
         const price = Number(batch.importPrice || 0);
@@ -189,7 +186,6 @@ export const useAdminDashboard = () => {
 
       setCategoryCapitals(catList);
 
-      // Lọc các lô cận hạn thực sự (< 90 ngày)
       const now = new Date();
       now.setHours(0, 0, 0, 0);
 

@@ -92,7 +92,6 @@ export const BatchListModal: React.FC<Props> = ({ product, onClose }) => {
         className={styles.modal}
         onClick={(event) => event.stopPropagation()}
       >
-        {/* Header */}
         <div className={styles.header}>
           <div>
             <h3 className={styles.title}>
@@ -116,9 +115,7 @@ export const BatchListModal: React.FC<Props> = ({ product, onClose }) => {
           </button>
         </div>
 
-        {/* Content */}
         <div className={styles.content}>
-          {/* Khối thông tin mô tả / hướng dẫn sử dụng */}
           <div className={styles.descriptionCard}>
             <div className={styles.descriptionHeader}>
               <FileText size={15} />
@@ -221,7 +218,6 @@ export const BatchListModal: React.FC<Props> = ({ product, onClose }) => {
           )}
         </div>
 
-        {/* Footer */}
         <div className={styles.footer}>
           <button type="button" onClick={onClose} className={styles.cancelBtn}>
             Đóng

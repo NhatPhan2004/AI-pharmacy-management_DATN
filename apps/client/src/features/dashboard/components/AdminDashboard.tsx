@@ -1,4 +1,3 @@
-// apps/client/src/features/dashboard/components/AdminDashboard.tsx
 import React from "react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 

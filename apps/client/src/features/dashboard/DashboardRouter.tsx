@@ -1,4 +1,3 @@
-// apps/client/src/features/dashboard/DashboardRouter.tsx
 import React from "react";
 import { useAuth } from "../auth/hooks/useAuth";
 import { RoleType } from "@pharmacy/shared";

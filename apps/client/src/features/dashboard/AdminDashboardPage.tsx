@@ -43,7 +43,6 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
 
   return (
     <div className={styles.pageContainer}>
-      {/* Top Header */}
       <div className={styles.headerRow}>
         <div className={styles.titleGroup}>
           <h1>Tổng quan Quản trị (Admin)</h1>
@@ -79,9 +78,7 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
         </div>
       </div>
 
-      {/* 4 KPI Cards Re-designed Layout */}
       <div className={styles.kpiGrid}>
-        {/* Thẻ 1 */}
         <div className={styles.kpiCard}>
           <div className={styles.kpiHeaderTop}>
             <div className={`${styles.kpiIconBox} ${styles.teal}`}>
@@ -96,18 +93,17 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
           </div>
           <div>
             <span className={styles.kpiPillGreen}>
-              Đang lưu kho trên {totalActiveBatches} mặt hàng có tồn
+              {totalActiveBatches} mặt hàng đang có tồn kho
             </span>
           </div>
         </div>
 
-        {/* Thẻ 2 */}
         <div className={styles.kpiCard}>
           <div className={styles.kpiHeaderTop}>
             <div className={`${styles.kpiIconBox} ${styles.blue}`}>
               <Boxes size={17} />
             </div>
-            <span className={styles.kpiLabel}>DANH MỤC ĐANG KINH DOANH</span>
+            <span className={styles.kpiLabel}>DANH MỤC KINH DOANH</span>
           </div>
           <div className={styles.kpiValue}>
             {isLoading ? "..." : `${totalProducts} mặt hàng`}
@@ -119,7 +115,6 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
           </div>
         </div>
 
-        {/* Thẻ 3 */}
         <div className={styles.kpiCard}>
           <div className={styles.kpiHeaderTop}>
             <div className={`${styles.kpiIconBox} ${styles.amber}`}>
@@ -137,7 +132,6 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
           </div>
         </div>
 
-        {/* Thẻ 4 */}
         <div className={styles.kpiCard}>
           <div className={styles.kpiHeaderTop}>
             <div className={`${styles.kpiIconBox} ${styles.red}`}>
