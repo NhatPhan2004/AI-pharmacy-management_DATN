@@ -1,10 +1,3 @@
-export enum BatchStatus {
-  ACTIVE = "ACTIVE",
-  INACTIVE = "INACTIVE",
-  EXPIRED = "EXPIRED",
-  DISCONTINUED = "DISCONTINUED",
-}
-
 export enum PurchaseOrderStatus {
   DRAFT = "DRAFT",
   PENDING = "PENDING",

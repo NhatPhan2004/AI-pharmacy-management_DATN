@@ -4,3 +4,6 @@ export * from "./schemas/product.schema";
 export * from "./schemas/inventory.schema";
 export * from "./enums/inventory.enum";
 export * from "./types/pharmacy.type";
+export * from "./enums/pos.enum";
+export * from "./types/pos.type";
+export * from "./enums/product.enum";

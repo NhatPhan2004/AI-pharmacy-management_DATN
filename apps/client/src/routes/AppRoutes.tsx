@@ -7,6 +7,7 @@ import { DashboardRouter } from "@/features/dashboard/DashboardRouter";
 import { RoleType } from "@pharmacy/shared";
 import { PharmacyManagementPage } from "@/features/inventory/page/PharmacyManagementPage";
 import { InventoryWarehousePage } from "@/features/inventory/page/InventoryWarehousePage";
+import { PosPage } from "@/features/pos/PosPage";
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -39,10 +40,7 @@ export const AppRoutes: React.FC = () => {
               <ProtectedRoute allowedRoles={[RoleType.ADMIN, RoleType.STAFF]} />
             }
           >
-            <Route
-              path="/pos"
-              element={<div>Màn hình Bán Hàng POS (FEFO)</div>}
-            />
+            <Route path="/pos" element={<PosPage />} />
             <Route path="/customers" element={<div>Quản lý Khách hàng</div>} />
           </Route>
 

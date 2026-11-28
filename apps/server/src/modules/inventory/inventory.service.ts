@@ -94,7 +94,7 @@ export class InventoryService {
           expiryDate: expDate,
           quantityRemaining: baseQuantity,
           importPrice: Number(item.importPrice) / conversionRate,
-          status: BatchStatus.ACTIVE,
+          status: 'ACTIVE' as BatchStatus,
         });
         const savedBatch = await queryRunner.manager.save(Batch, batch);
 

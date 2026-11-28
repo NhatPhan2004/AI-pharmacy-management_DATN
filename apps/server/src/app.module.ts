@@ -20,6 +20,9 @@ import { PurchaseOrderItem } from './modules/inventory/entities/purchase-order-i
 import { InventoryTransaction } from './modules/inventory/entities/inventory-transaction.entity';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { SuppliersModule } from './modules/suppliers/suppliers.module';
+import { PosModule } from './modules/pos/pos.module';
+import { PosOrder } from './modules/pos/entities/pos-order.entity';
+import { PosOrderItem } from './modules/pos/entities/pos-order-item.entity';
 
 @Module({
   imports: [
@@ -34,6 +37,7 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module';
         username: config.get<string>('DB_USERNAME', 'postgres'),
         password: config.get<string>('DB_PASSWORD'),
         database: config.get<string>('DB_NAME', 'pharmacy_db'),
+        autoLoadEntities: true,
         entities: [
           User,
           Role,
@@ -45,6 +49,8 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module';
           InventoryTransaction,
           Supplier,
           Category,
+          PosOrder,
+          PosOrderItem,
         ],
         synchronize: true,
       }),
@@ -56,6 +62,7 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module';
     CategoriesModule,
     SuppliersModule,
     InventoryModule,
+    PosModule,
   ],
 })
 export class AppModule implements OnApplicationBootstrap {

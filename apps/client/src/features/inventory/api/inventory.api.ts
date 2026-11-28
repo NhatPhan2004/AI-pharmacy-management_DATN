@@ -1,6 +1,6 @@
 import axios from "axios";
 import type { CreatePurchaseOrderInput, IProductItem } from "@pharmacy/shared";
-import type { IReceiptDetailData } from "../components/ReceiptDetailModal";
+import type { IReceiptDetailData } from "../types/receipt.types";
 
 export interface IPurchaseOrderRow {
   id: string;
@@ -97,7 +97,7 @@ interface IProductsOverviewData {
   items?: IProductItem[];
 }
 
-const apiClient = axios.create({
+export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api/v1",
 });
 

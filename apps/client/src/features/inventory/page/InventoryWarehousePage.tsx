@@ -1,9 +1,6 @@
 import React, { useState } from "react";
 import { Boxes, Plus, FileText, CheckCircle2, Building2 } from "lucide-react";
-import {
-  ReceiptDetailModal,
-  type IReceiptDetailData,
-} from "../components/ReceiptDetailModal";
+import { IReceiptDetailData } from "../types/receipt.types";
 import { SupplierFormModal } from "../components/SupplierFormModal";
 import { ReceiptHistoryTab } from "../components/ReceiptHistoryTab";
 import { StockImportTab } from "../components/StockImportTab";
@@ -16,6 +13,7 @@ import {
   type ISupplierPayload,
 } from "../api/inventory.api";
 import styles from "./InventoryWarehousePage.module.scss";
+import { ReceiptDetailModal } from "../components/ReceiptDetailModal";
 
 export const InventoryWarehousePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<

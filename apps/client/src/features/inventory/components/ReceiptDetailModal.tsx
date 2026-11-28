@@ -2,29 +2,7 @@ import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Building2, Calendar, FileText, CheckCircle2 } from "lucide-react";
 import styles from "./Modals.module.scss";
-
-export interface IReceiptDetailData {
-  receiptCode: string;
-  createdAt: string;
-  supplierName: string;
-  invoiceNumber: string;
-  creatorName: string;
-  note?: string;
-  items: Array<{
-    id: string;
-    productName: string;
-    sku: string;
-    batchNumber: string;
-    expiryDate: string;
-    unitName: string;
-    quantity: number;
-    baseUnit: string;
-    baseQuantity: number;
-    costPrice: number;
-    lineTotal: number;
-  }>;
-  totalAmount: number;
-}
+import type { IReceiptDetailData } from "../types/receipt.types";
 
 interface Props {
   data: IReceiptDetailData | null;

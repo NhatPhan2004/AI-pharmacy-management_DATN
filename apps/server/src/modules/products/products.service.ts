@@ -9,10 +9,7 @@ import type {
   IProductItem,
 } from '@pharmacy/shared';
 import { Batch } from '../inventory/entities/batch.entity';
-import {
-  ProductStatus,
-  BatchStatus,
-} from '@pharmacy/shared/src/enums/product.enum';
+import { ProductStatus, BatchStatus } from '@pharmacy/shared';
 
 export interface CreateProductUnitDto {
   unitName: string;
