@@ -1,7 +1,33 @@
 import { useState, useMemo, useCallback } from "react";
 import { PaymentMethod, IPosOrderResponse } from "@pharmacy/shared";
 import { apiClient } from "../../inventory/api/inventory.api";
-import { IPosProductOption, IPosCartLine } from "../types/pos.types";
+import {
+  IPosProductOption,
+  IPosCartLine,
+  IPrescriptionForm,
+} from "../types/pos.types";
+
+const buildLineKey = (productId: string, unitId: string) =>
+  `${productId}__${unitId}`;
+
+export function isRxProduct(product: IPosProductOption): boolean {
+  if (typeof product.isPrescription === "boolean") {
+    return product.isPrescription;
+  }
+  const text = (product.usageInstructions || "").toLowerCase();
+  return (
+    text.includes("theo toa") ||
+    text.includes("kê đơn") ||
+    text.includes("bác sĩ")
+  );
+}
+
+const INITIAL_RX_FORM: IPrescriptionForm = {
+  prescriptionCode: "",
+  clinicOrDoctor: "",
+  verifiedByPharmacist: false,
+};
+
 export function usePosCheckout(
   onSuccessOrder?: (order: IPosOrderResponse) => void,
 ) {
@@ -11,8 +37,9 @@ export function usePosCheckout(
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
     PaymentMethod.CASH,
   );
-  const [amountPaid, setAmountPaid] = useState<number>(0);
   const [note, setNote] = useState("");
+  const [prescriptionForm, setPrescriptionForm] =
+    useState<IPrescriptionForm>(INITIAL_RX_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -22,23 +49,41 @@ export function usePosCheckout(
       product.units.find((u) => u.isBaseUnit) || product.units[0];
     if (!defaultUnit) return;
 
+    const safeStock = Number(product.totalBaseStock ?? 0);
+    const safeConversion = Math.max(
+      1,
+      Number(defaultUnit.conversionToBase ?? 1),
+    );
+    const maxQtyForUnit = Math.max(
+      0,
+      Math.floor((Number.isFinite(safeStock) ? safeStock : 0) / safeConversion),
+    );
+
+    if (maxQtyForUnit <= 0) {
+      setErrorMsg(`"${product.name}" đã hết tồn kho khả dụng.`);
+      return;
+    }
+
+    const targetKey = buildLineKey(product.id, defaultUnit.id);
     setCart((prev) => {
-      const existingIdx = prev.findIndex(
-        (item) =>
-          item.product.id === product.id && item.unitId === defaultUnit.id,
-      );
-      if (existingIdx >= 0) {
+      const idx = prev.findIndex((item) => item.lineKey === targetKey);
+      if (idx >= 0) {
         const next = [...prev];
-        next[existingIdx] = {
-          ...next[existingIdx],
-          quantity: next[existingIdx].quantity + 1,
+        const currentQty = Number(next[idx].quantity);
+        const validCurrentQty =
+          Number.isFinite(currentQty) && currentQty > 0
+            ? Math.floor(currentQty)
+            : 1;
+        next[idx] = {
+          ...next[idx],
+          quantity: Math.min(maxQtyForUnit, validCurrentQty + 1),
         };
         return next;
       }
       return [
         ...prev,
         {
-          lineKey: `${product.id}-${defaultUnit.id}-${Date.now()}`,
+          lineKey: targetKey,
           product,
           unitId: defaultUnit.id,
           quantity: 1,
@@ -47,26 +92,81 @@ export function usePosCheckout(
     });
   }, []);
 
-  const updateLineUnit = useCallback((lineKey: string, unitId: string) => {
+  const updateLineUnit = useCallback((lineKey: string, newUnitId: string) => {
     setErrorMsg(null);
-    setCart((prev) =>
-      prev.map((item) =>
-        item.lineKey === lineKey ? { ...item, unitId } : item,
-      ),
-    );
+    setCart((prev) => {
+      const target = prev.find((item) => item.lineKey === lineKey);
+      if (!target) return prev;
+
+      const newUnit =
+        target.product.units.find((u) => u.id === newUnitId) ||
+        target.product.units[0];
+      if (!newUnit) return prev;
+
+      const maxQty = Math.max(
+        1,
+        Math.floor(
+          target.product.totalBaseStock / Math.max(1, newUnit.conversionToBase),
+        ),
+      );
+      const clampedQty = Math.min(maxQty, target.quantity);
+      const mergedKey = buildLineKey(target.product.id, newUnit.id);
+
+      const withoutCurrent = prev.filter((item) => item.lineKey !== lineKey);
+      const dupIdx = withoutCurrent.findIndex(
+        (item) => item.lineKey === mergedKey,
+      );
+
+      if (dupIdx >= 0) {
+        const next = [...withoutCurrent];
+        next[dupIdx] = {
+          ...next[dupIdx],
+          quantity: Math.min(maxQty, next[dupIdx].quantity + clampedQty),
+        };
+        return next;
+      }
+
+      return prev.map((item) =>
+        item.lineKey === lineKey
+          ? {
+              ...item,
+              lineKey: mergedKey,
+              unitId: newUnit.id,
+              quantity: clampedQty,
+            }
+          : item,
+      );
+    });
   }, []);
 
   const updateLineQuantity = useCallback(
     (lineKey: string, quantity: number) => {
       setErrorMsg(null);
+      if (!Number.isFinite(quantity) || Number.isNaN(quantity)) {
+        return;
+      }
       if (quantity <= 0) {
         setCart((prev) => prev.filter((item) => item.lineKey !== lineKey));
         return;
       }
       setCart((prev) =>
-        prev.map((item) =>
-          item.lineKey === lineKey ? { ...item, quantity } : item,
-        ),
+        prev.map((item) => {
+          if (item.lineKey !== lineKey) return item;
+          const unit =
+            item.product.units.find((u) => u.id === item.unitId) ||
+            item.product.units[0];
+          const conversion = Math.max(1, Number(unit?.conversionToBase ?? 1));
+          const safeStock = Math.max(
+            0,
+            Number(item.product.totalBaseStock ?? 0),
+          );
+          const maxQty = Math.max(1, Math.floor(safeStock / conversion));
+          const safeQty = Math.min(maxQty, Math.max(1, Math.floor(quantity)));
+          return {
+            ...item,
+            quantity: Number.isFinite(safeQty) ? safeQty : 1,
+          };
+        }),
       );
     },
     [],
@@ -77,25 +177,38 @@ export function usePosCheckout(
   }, []);
 
   const enrichedLines = useMemo(() => {
-    return cart.map((line) => {
+    const usedBaseByProduct = new Map<string, number>();
+    const mapped = cart.map((line) => {
       const unit =
         line.product.units.find((u) => u.id === line.unitId) ||
         line.product.units[0];
-      const conversion = unit?.conversionToBase ?? 1;
+      const conversion = Math.max(1, unit?.conversionToBase ?? 1);
       const unitPrice = Number(unit?.sellingPrice ?? 0);
       const requiredBaseQty = line.quantity * conversion;
-      const isOverStock = requiredBaseQty > line.product.totalBaseStock;
       const subtotal = unitPrice * line.quantity;
+      const isRx = isRxProduct(line.product);
+
+      usedBaseByProduct.set(
+        line.product.id,
+        (usedBaseByProduct.get(line.product.id) ?? 0) + requiredBaseQty,
+      );
 
       return {
         ...line,
         unit,
         unitPrice,
         requiredBaseQty,
-        isOverStock,
         subtotal,
+        isRx,
       };
     });
+
+    return mapped.map((item) => ({
+      ...item,
+      isOverStock:
+        (usedBaseByProduct.get(item.product.id) ?? 0) >
+        item.product.totalBaseStock,
+    }));
   }, [cart]);
 
   const totalAmount = useMemo(
@@ -108,10 +221,13 @@ export function usePosCheckout(
     [enrichedLines],
   );
 
-  const changeAmount = useMemo(
-    () => Math.max(0, Number(amountPaid) - totalAmount),
-    [amountPaid, totalAmount],
+  const hasPrescriptionItems = useMemo(
+    () => enrichedLines.some((l) => l.isRx),
+    [enrichedLines],
   );
+
+  const isPrescriptionReady =
+    !hasPrescriptionItems || prescriptionForm.verifiedByPharmacist;
 
   const submitOrder = useCallback(async () => {
     setErrorMsg(null);
@@ -121,25 +237,34 @@ export function usePosCheckout(
     }
     if (hasStockConflict) {
       setErrorMsg(
-        "Có sản phẩm vượt quá tồn kho khả dụng, vui lòng điều chỉnh số lượng.",
+        "Có sản phẩm vượt quá tồn kho khả dụng khi cộng dồn theo đơn vị gốc.",
       );
       return null;
     }
-    const effectivePaid =
-      paymentMethod === PaymentMethod.CASH ? Number(amountPaid) : totalAmount;
-    if (effectivePaid < totalAmount) {
-      setErrorMsg("Số tiền khách trả chưa đủ thanh toán hóa đơn.");
+    if (!isPrescriptionReady) {
+      setErrorMsg(
+        "Đơn hàng có thuốc kê đơn (Rx): vui lòng xác nhận đã kiểm tra toa thuốc hợp lệ.",
+      );
       return null;
     }
 
     setSubmitting(true);
     try {
       const payload = {
-        customerName,
-        customerPhone: customerPhone || undefined,
+        customerName: customerName.trim() || "Khách lẻ",
+        customerPhone: customerPhone.trim() || undefined,
         paymentMethod,
-        amountPaid: effectivePaid,
-        note: note || undefined,
+        amountPaid: totalAmount,
+        note: note.trim() || undefined,
+        prescriptionInfo: hasPrescriptionItems
+          ? {
+              prescriptionCode:
+                prescriptionForm.prescriptionCode.trim() || undefined,
+              clinicOrDoctor:
+                prescriptionForm.clinicOrDoctor.trim() || undefined,
+              verifiedByPharmacist: prescriptionForm.verifiedByPharmacist,
+            }
+          : undefined,
         items: enrichedLines.map((l) => ({
           productId: l.product.id,
           unitId: l.unitId,
@@ -159,8 +284,8 @@ export function usePosCheckout(
       setCart([]);
       setCustomerName("Khách lẻ");
       setCustomerPhone("");
-      setAmountPaid(0);
       setNote("");
+      setPrescriptionForm(INITIAL_RX_FORM);
       onSuccessOrder?.(createdOrder);
       return createdOrder;
     } catch (err: unknown) {
@@ -178,12 +303,14 @@ export function usePosCheckout(
   }, [
     enrichedLines,
     hasStockConflict,
-    paymentMethod,
-    amountPaid,
-    totalAmount,
+    isPrescriptionReady,
     customerName,
     customerPhone,
+    paymentMethod,
+    totalAmount,
     note,
+    hasPrescriptionItems,
+    prescriptionForm,
     onSuccessOrder,
   ]);
 
@@ -195,13 +322,14 @@ export function usePosCheckout(
     setCustomerPhone,
     paymentMethod,
     setPaymentMethod,
-    amountPaid,
-    setAmountPaid,
     note,
     setNote,
+    prescriptionForm,
+    setPrescriptionForm,
     totalAmount,
-    changeAmount,
     hasStockConflict,
+    hasPrescriptionItems,
+    isPrescriptionReady,
     submitting,
     errorMsg,
     addProductToCart,

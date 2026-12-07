@@ -11,6 +11,13 @@ import { PaymentMethod, PosOrderStatus } from '@pharmacy/shared';
 import { User } from '../../users/entities/user.entity';
 import { PosOrderItem } from './pos-order-item.entity';
 
+export interface IPrescriptionInfo {
+  prescriptionCode?: string;
+  clinicOrDoctor?: string;
+  verifiedByPharmacist: boolean;
+  verifiedNote?: string;
+}
+
 @Entity('pos_orders')
 export class PosOrder {
   @PrimaryGeneratedColumn('uuid')
@@ -74,6 +81,9 @@ export class PosOrder {
 
   @Column({ type: 'text', nullable: true })
   note?: string;
+
+  @Column({ name: 'prescription_info', type: 'jsonb', nullable: true })
+  prescriptionInfo?: IPrescriptionInfo | null;
 
   @OneToMany(() => PosOrderItem, (item) => item.order, { cascade: true })
   items: PosOrderItem[];

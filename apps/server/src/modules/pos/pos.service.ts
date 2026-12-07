@@ -3,7 +3,8 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
+import { PosOrderStatus } from '@pharmacy/shared';
 import { PosOrder } from './entities/pos-order.entity';
 import { PosOrderItem } from './entities/pos-order-item.entity';
 import { CreatePosOrderDto } from './dto/create-pos-order.dto';
@@ -126,8 +127,27 @@ export class PosService {
     await queryRunner.startTransaction();
 
     try {
+      const productIds = [...new Set(dto.items.map((i) => i.productId))];
+      const products = await queryRunner.manager.find(Product, {
+        where: { id: In(productIds) },
+        relations: ['units'],
+      });
+      const productMap = new Map(products.map((p) => [p.id, p]));
+
+      const hasRxItem = dto.items.some((item) => {
+        const prod = productMap.get(item.productId);
+        return Boolean(prod?.isPrescription);
+      });
+
+      if (hasRxItem && !dto.prescriptionInfo?.verifiedByPharmacist) {
+        throw new BadRequestException(
+          'Đơn hàng có thuốc kê đơn (Rx), vui lòng nhập/xác nhận thông tin toa thuốc trước khi xuất hóa đơn.',
+        );
+      }
+
       let totalAmount = 0;
       const itemsDraft: Partial<PosOrderItem>[] = [];
+      const batchesToSave: Batch[] = [];
       const todayIso = new Date().toISOString().split('T')[0];
 
       for (const line of dto.items) {
@@ -186,7 +206,7 @@ export class PosService {
           );
           batch.quantityRemaining = Number(batch.quantityRemaining) - deductQty;
           leftToDeduct -= deductQty;
-          await queryRunner.manager.save(Batch, batch);
+          batchesToSave.push(batch);
 
           const allocatedQuantityInUnit = Math.max(
             1,
@@ -208,26 +228,36 @@ export class PosService {
         }
       }
 
-      const amountPaid = Number(dto.amountPaid);
-      if (amountPaid < totalAmount) {
-        throw new BadRequestException(
-          `Tiền khách thanh toán (${amountPaid.toLocaleString('vi-VN')}đ) thấp hơn tổng hóa đơn (${totalAmount.toLocaleString('vi-VN')}đ).`,
-        );
+      if (batchesToSave.length > 0) {
+        await queryRunner.manager.save(Batch, batchesToSave);
       }
 
-      const order = queryRunner.manager.create(PosOrder, {
-        orderCode: this.buildOrderCode(),
+      const orderCode = this.buildOrderCode();
+      const orderEntity = queryRunner.manager.create(PosOrder, {
+        orderCode,
         cashierId,
         customerName: dto.customerName?.trim() || 'Khách lẻ',
         customerPhone: dto.customerPhone?.trim() || undefined,
         paymentMethod: dto.paymentMethod,
+        status: PosOrderStatus.COMPLETED,
         totalAmount,
-        amountPaid,
-        changeAmount: amountPaid - totalAmount,
+        amountPaid: totalAmount,
+        changeAmount: 0,
         note: dto.note?.trim() || undefined,
+        prescriptionInfo: hasRxItem
+          ? {
+              prescriptionCode:
+                dto.prescriptionInfo?.prescriptionCode?.trim() || undefined,
+              clinicOrDoctor:
+                dto.prescriptionInfo?.clinicOrDoctor?.trim() || undefined,
+              verifiedByPharmacist: true,
+              verifiedNote:
+                dto.prescriptionInfo?.verifiedNote?.trim() || undefined,
+            }
+          : null,
       });
 
-      const savedOrder = await queryRunner.manager.save(PosOrder, order);
+      const savedOrder = await queryRunner.manager.save(PosOrder, orderEntity);
 
       const orderItems = itemsDraft.map((d) =>
         queryRunner.manager.create(PosOrderItem, {

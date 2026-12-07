@@ -61,7 +61,6 @@ import { PosOrderItem } from './modules/pos/entities/pos-order-item.entity';
     InventoryModule,
     CategoriesModule,
     SuppliersModule,
-    InventoryModule,
     PosModule,
   ],
 })

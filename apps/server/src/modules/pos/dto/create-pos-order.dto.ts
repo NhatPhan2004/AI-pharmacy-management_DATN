@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsNotEmpty,
   IsNumber,
@@ -26,6 +27,23 @@ export class PosCartItemDto {
   quantity: number;
 }
 
+export class PrescriptionInfoDto {
+  @IsOptional()
+  @IsString()
+  prescriptionCode?: string;
+
+  @IsOptional()
+  @IsString()
+  clinicOrDoctor?: string;
+
+  @IsBoolean()
+  verifiedByPharmacist: boolean;
+
+  @IsOptional()
+  @IsString()
+  verifiedNote?: string;
+}
+
 export class CreatePosOrderDto {
   @IsOptional()
   @IsString()
@@ -50,4 +68,9 @@ export class CreatePosOrderDto {
   @ValidateNested({ each: true })
   @Type(() => PosCartItemDto)
   items: PosCartItemDto[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PrescriptionInfoDto)
+  prescriptionInfo?: PrescriptionInfoDto;
 }

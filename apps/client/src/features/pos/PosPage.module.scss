@@ -220,7 +220,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: 46vh;
+  max-height: 50vh;
   overflow-y: auto;
 }
 
@@ -787,4 +787,64 @@
   padding: 18px 0;
   color: #94a3b8;
   font-size: 13px;
+}
+
+.rxTag {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #991b1b;
+  background: #fee2e2;
+  border: 1px solid #fecaca;
+  padding: 1px 7px;
+  border-radius: 999px;
+  margin-left: 6px;
+}
+
+.prescriptionBox {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  input[type="text"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border: 1px solid #fdba74;
+    border-radius: 8px;
+    font-size: 12.5px;
+    background: #ffffff;
+  }
+}
+
+.prescriptionTitle {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #9a3412;
+}
+
+.rxCheckbox {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #7c2d12;
+  cursor: pointer;
+}
+
+.transferBox {
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 12.5px;
+  color: #0c4a6e;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
