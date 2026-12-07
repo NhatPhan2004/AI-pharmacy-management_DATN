@@ -8,6 +8,7 @@ import { RoleType } from "@pharmacy/shared";
 import { PharmacyManagementPage } from "@/features/inventory/page/PharmacyManagementPage";
 import { InventoryWarehousePage } from "@/features/inventory/page/InventoryWarehousePage";
 import { PosPage } from "@/features/pos/PosPage";
+import { StaffManagementPage } from "@/features/users/StaffManagementPage";
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -25,7 +26,7 @@ export const AppRoutes: React.FC = () => {
               path="/admin/pharmacy"
               element={<PharmacyManagementPage />}
             />
-            <Route path="/admin/staff" element={<div>Quản lý Nhân sự</div>} />
+            <Route path="/admin/staff" element={<StaffManagementPage />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={[RoleType.MANAGER]} />}>
