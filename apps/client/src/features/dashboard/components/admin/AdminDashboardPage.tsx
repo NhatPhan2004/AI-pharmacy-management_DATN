@@ -1,5 +1,5 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import {
   Plus,
   PackagePlus,
@@ -12,8 +12,7 @@ import {
   Clock,
 } from "lucide-react";
 import styles from "./AdminDashboardPage.module.scss";
-import { useAdminDashboard } from "./hooks/useAdminDashboard";
-import { Link } from "react-router-dom";
+import { useAdminDashboard } from "../../hooks/useAdminDashboard";
 
 interface Props {
   userName?: string;
@@ -158,7 +157,7 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
             <h2>Lô Thuốc Ưu Tiên Xuất Trước (FEFO) &amp; Cảnh Báo Tồn Kho</h2>
             <Link to="/admin/pharmacy" className={styles.linkBtn}>
               Xem danh mục thuốc{" "}
-              <ArrowRight size={13} style={{ verticalAlign: "middle" }} />
+              <ArrowRight size={13} className={styles.inlineIcon} />
             </Link>
           </div>
 
@@ -265,7 +264,7 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
               onClick={() => navigate("/inventory")}
             >
               Lịch sử nhập kho{" "}
-              <ArrowRight size={13} style={{ verticalAlign: "middle" }} />
+              <ArrowRight size={13} className={styles.inlineIcon} />
             </button>
           </div>
 
@@ -291,7 +290,7 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
                     <td className={styles.monoCode}>{po.poCode}</td>
                     <td className={styles.prodTitle}>{po.supplierName}</td>
                     <td>{po.itemCount} lô</td>
-                    <td style={{ color: "#059669", fontWeight: 700 }}>
+                    <td className={styles.orderAmount}>
                       {Number(po.totalCost || 0).toLocaleString("vi-VN")} đ
                     </td>
                     <td>

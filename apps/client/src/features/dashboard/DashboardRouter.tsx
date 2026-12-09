@@ -1,9 +1,9 @@
 import React from "react";
 import { useAuth } from "../auth/hooks/useAuth";
 import { RoleType } from "@pharmacy/shared";
-import { AdminDashboardPage } from "../dashboard/AdminDashboardPage";
-import { ManagerDashboard } from "./components/ManagerDashboard";
-import { StaffDashboard } from "./components/StaffDashboard";
+import { AdminDashboardPage } from "./components/admin/AdminDashboardPage";
+import { ManagerDashboardPage } from "./components/manager/ManagerDashboardPage";
+import { StaffDashboardPage } from "./components/staff/StaffDashboardPage";
 
 export const DashboardRouter: React.FC = () => {
   const { user } = useAuth();
@@ -12,9 +12,9 @@ export const DashboardRouter: React.FC = () => {
     case RoleType.ADMIN:
       return <AdminDashboardPage userName={user?.fullName} />;
     case RoleType.MANAGER:
-      return <ManagerDashboard />;
+      return <ManagerDashboardPage />;
     case RoleType.STAFF:
-      return <StaffDashboard />;
+      return <StaffDashboardPage />;
     default:
       return <div>You are not authorized to view this page</div>;
   }

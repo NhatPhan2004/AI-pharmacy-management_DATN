@@ -13,6 +13,7 @@ interface Props {
   onStatusFilterChange: (value: string) => void;
   onRefresh: () => void;
   onOpenCreate: () => void;
+  readOnly?: boolean;
 }
 
 export const PharmacyToolbar: React.FC<Props> = ({
@@ -25,6 +26,7 @@ export const PharmacyToolbar: React.FC<Props> = ({
   onStatusFilterChange,
   onRefresh,
   onOpenCreate,
+  readOnly = false,
 }) => {
   return (
     <>
@@ -64,13 +66,16 @@ export const PharmacyToolbar: React.FC<Props> = ({
             </select>
           </div>
 
-          <button
-            type="button"
-            className={styles.btnPrimary}
-            onClick={onOpenCreate}
-          >
-            <Plus size={16} /> Thêm thuốc mới
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className={styles.createBtn}
+              onClick={onOpenCreate}
+            >
+              <Plus size={16} />
+              <span>Thêm thuốc mới</span>
+            </button>
+          )}
         </div>
       </div>
 

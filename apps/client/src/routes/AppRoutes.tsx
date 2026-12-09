@@ -23,18 +23,7 @@ export const AppRoutes: React.FC = () => {
 
           <Route element={<ProtectedRoute allowedRoles={[RoleType.ADMIN]} />}>
             <Route path="/inventory" element={<InventoryWarehousePage />} />
-            <Route
-              path="/admin/pharmacy"
-              element={<PharmacyManagementPage />}
-            />
             <Route path="/admin/staff" element={<StaffManagementPage />} />
-          </Route>
-
-          <Route element={<ProtectedRoute allowedRoles={[RoleType.MANAGER]} />}>
-            <Route
-              path="/decision-ai"
-              element={<div>Màn hình Duyệt Gợi ý Nhập Hàng AI</div>}
-            />
           </Route>
 
           <Route
@@ -42,8 +31,19 @@ export const AppRoutes: React.FC = () => {
               <ProtectedRoute allowedRoles={[RoleType.ADMIN, RoleType.STAFF]} />
             }
           >
+            <Route
+              path="/admin/pharmacy"
+              element={<PharmacyManagementPage />}
+            />
             <Route path="/pos" element={<PosPage />} />
             <Route path="/customers" element={<CustomersPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={[RoleType.MANAGER]} />}>
+            <Route
+              path="/decision-ai"
+              element={<div>Màn hình Duyệt Gợi ý Nhập Hàng AI</div>}
+            />
           </Route>
 
           <Route

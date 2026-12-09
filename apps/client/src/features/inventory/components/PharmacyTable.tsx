@@ -6,6 +6,7 @@ import styles from "../page/PharmacyManagement.module.scss";
 interface Props {
   products: IProductItem[];
   loading: boolean;
+  readOnly?: boolean;
   onOpenBatch: (product: IProductItem) => void;
   onOpenEdit: (product: IProductItem) => void;
   onOpenDelete: (product: IProductItem) => void;
@@ -14,6 +15,7 @@ interface Props {
 export const PharmacyTable: React.FC<Props> = ({
   products,
   loading,
+  readOnly = false,
   onOpenBatch,
   onOpenEdit,
   onOpenDelete,
@@ -107,22 +109,26 @@ export const PharmacyTable: React.FC<Props> = ({
                     >
                       <Layers size={14} />
                     </button>
-                    <button
-                      type="button"
-                      className={styles.iconBtn}
-                      title="Chỉnh sửa thông tin thuốc & đơn vị"
-                      onClick={() => onOpenEdit(item)}
-                    >
-                      <Edit2 size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.iconBtn} ${styles.btnDanger}`}
-                      title="Xóa thuốc"
-                      onClick={() => onOpenDelete(item)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {!readOnly && (
+                      <>
+                        <button
+                          type="button"
+                          className={styles.iconBtn}
+                          title="Chỉnh sửa thông tin thuốc & đơn vị"
+                          onClick={() => onOpenEdit(item)}
+                        >
+                          <Edit2 size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.iconBtn} ${styles.btnDanger}`}
+                          title="Xóa thuốc"
+                          onClick={() => onOpenDelete(item)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>
