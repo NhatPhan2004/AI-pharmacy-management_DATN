@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import type { IPosOrderResponse } from "@pharmacy/shared";
 import { usePosCatalog } from "./hooks/usePosCatalog";
 import { usePosCheckout } from "./hooks/usePosCheckout";
@@ -10,6 +10,8 @@ import { PosSalesStatsCards } from "./components/PosSalesStatsCards";
 import { PosOrdersTable } from "./components/PosOrdersTable";
 import { PosAdminInsightsGrid } from "./components/PosAdminInsightsGrid";
 import styles from "./PosPage.module.scss";
+import { customersApi } from "../customers/api/customers.api";
+import type { ICustomer } from "../customers/types/customer.types";
 
 function parseRoleFromToken(token?: string | null): string | null {
   if (!token) return null;
@@ -90,6 +92,59 @@ export const PosPage: React.FC = () => {
 
   const checkout = usePosCheckout(handleOrderSuccess);
 
+  const [customerSuggestions, setCustomerSuggestions] = useState<ICustomer[]>(
+    [],
+  );
+  const [dismissedQuery, setDismissedQuery] = useState<string | null>(null);
+
+  const customerQuery =
+    checkout.customerPhone.trim() ||
+    (checkout.customerName.trim() && checkout.customerName.trim() !== "Khách lẻ"
+      ? checkout.customerName.trim()
+      : "");
+
+  const shouldShowSuggestions =
+    Boolean(customerQuery) &&
+    customerQuery !== dismissedQuery &&
+    customerSuggestions.length > 0;
+
+  useEffect(() => {
+    if (!customerQuery || customerQuery === dismissedQuery) {
+      return;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const list = await customersApi.getCustomers({
+          search: customerQuery,
+          status: "ACTIVE",
+        });
+        if (!active) return;
+        setCustomerSuggestions(list.slice(0, 6));
+      } catch {
+        if (active) setCustomerSuggestions([]);
+      }
+    }, 180);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [customerQuery, dismissedQuery]);
+
+  const handleSelectExistingCustomer = useCallback(
+    (customer: ICustomer) => {
+      checkout.setCustomerName(customer.full_name);
+      if (customer.phone) {
+        checkout.setCustomerPhone(customer.phone);
+      }
+      setCustomerSuggestions([]);
+      setDismissedQuery(customer.phone || customer.full_name);
+    },
+    [checkout],
+  );
+
   if (isAdmin) {
     return (
       <div className={styles.adminContainer}>
@@ -158,8 +213,14 @@ export const PosPage: React.FC = () => {
         isPrescriptionReady={checkout.isPrescriptionReady}
         submitting={checkout.submitting}
         errorMsg={checkout.errorMsg}
-        onCustomerNameChange={checkout.setCustomerName}
-        onCustomerPhoneChange={checkout.setCustomerPhone}
+        onCustomerNameChange={(val) => {
+          setDismissedQuery(null);
+          checkout.setCustomerName(val);
+        }}
+        onCustomerPhoneChange={(val) => {
+          setDismissedQuery(null);
+          checkout.setCustomerPhone(val);
+        }}
         onPaymentMethodChange={checkout.setPaymentMethod}
         onNoteChange={checkout.setNote}
         onPrescriptionChange={checkout.setPrescriptionForm}
@@ -167,6 +228,8 @@ export const PosPage: React.FC = () => {
         onUpdateQuantity={checkout.updateLineQuantity}
         onRemoveLine={checkout.removeLine}
         onCheckout={checkout.submitOrder}
+        customerSuggestions={shouldShowSuggestions ? customerSuggestions : []}
+        onSelectCustomer={handleSelectExistingCustomer}
       />
     </div>
   );

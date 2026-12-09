@@ -5,6 +5,7 @@ import {
   IPosProductOption,
   IPrescriptionForm,
 } from "../types/pos.types";
+import type { ICustomer } from "../../customers/types/customer.types";
 import { isRxProduct } from "../hooks/usePosCheckout";
 import styles from "../PosPage.module.scss";
 
@@ -38,6 +39,8 @@ interface PosCartPanelProps {
   onUpdateQuantity: (lineKey: string, qty: number) => void;
   onRemoveLine: (lineKey: string) => void;
   onCheckout: () => void;
+  customerSuggestions?: ICustomer[];
+  onSelectCustomer?: (customer: ICustomer) => void;
 }
 
 export const PosCartPanel: React.FC<PosCartPanelProps> = ({
@@ -62,6 +65,8 @@ export const PosCartPanel: React.FC<PosCartPanelProps> = ({
   onUpdateQuantity,
   onRemoveLine,
   onCheckout,
+  customerSuggestions = [],
+  onSelectCustomer,
 }) => {
   const transferContent = `PHARMAI ${
     customerPhone.trim() || customerName.trim() || "KHACHLE"
@@ -86,6 +91,72 @@ export const PosCartPanel: React.FC<PosCartPanelProps> = ({
             onChange={(e) => onCustomerPhoneChange(e.target.value)}
           />
         </div>
+
+        {customerSuggestions.length > 0 && (
+          <div
+            style={{
+              border: "1px solid #cbd5e1",
+              borderRadius: 8,
+              background: "#ffffff",
+              marginTop: 6,
+              marginBottom: 8,
+              maxHeight: 190,
+              overflowY: "auto",
+              boxShadow: "0 8px 20px rgba(15, 23, 42, 0.08)",
+              zIndex: 20,
+            }}
+          >
+            {customerSuggestions.map((cust) => (
+              <button
+                key={cust.id}
+                type="button"
+                onClick={() => onSelectCustomer?.(cust)}
+                style={{
+                  width: "100%",
+                  textAlign: "left",
+                  padding: "8px 12px",
+                  border: "none",
+                  borderBottom: "1px solid #f1f5f9",
+                  background: "transparent",
+                  cursor: "pointer",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      fontWeight: 600,
+                      fontSize: 13,
+                      color: "#0f172a",
+                    }}
+                  >
+                    {cust.full_name}
+                  </div>
+                  <div style={{ fontSize: 12, color: "#64748b" }}>
+                    {cust.phone || "Chưa có SĐT"}
+                    {cust.note ? ` · ${cust.note}` : ""}
+                  </div>
+                </div>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    color: "#0f766e",
+                    background: "#f0fdfa",
+                    padding: "2px 8px",
+                    borderRadius: 999,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Chọn
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {cart.length === 0 ? (
           <div className={styles.emptyCart}>
