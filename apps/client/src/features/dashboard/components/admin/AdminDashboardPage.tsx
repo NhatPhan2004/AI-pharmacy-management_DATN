@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import styles from "./AdminDashboardPage.module.scss";
 import { useAdminDashboard } from "../../hooks/useAdminDashboard";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { getDisplayUserName } from "@/features/auth/utils/userDisplay";
 
 interface Props {
   userName?: string;
@@ -37,8 +39,11 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
     recentOrders,
   } = useAdminDashboard();
 
+  const { user } = useAuth();
   const displayUserName =
-    userName && userName.trim().length > 0 ? userName : "Quản trị viên";
+    userName && userName.trim().length > 0
+      ? userName
+      : getDisplayUserName(user, "Quản trị viên");
 
   return (
     <div className={styles.pageContainer}>

@@ -46,8 +46,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (isAuthenticated && user) {
-      const redirectPath = user.role === "STAFF" ? "/pos" : "/dashboard";
-      navigate(redirectPath, { replace: true });
+      navigate("/dashboard", { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
 

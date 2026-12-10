@@ -2,24 +2,27 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { BrainCircuit, BarChart3 } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { getDisplayUserName } from "@/features/auth/utils/userDisplay";
 import styles from "./ManagerDashboardPage.module.scss";
 
 export const ManagerDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const displayName = getDisplayUserName(user, "Quản lý cửa hàng");
 
   return (
     <div className={styles.container}>
       <div className={styles.heroCard}>
         <div>
-          <span className={styles.badge}>Điều phối &amp; Hỗ trợ quyết định</span>
+          <span className={styles.badge}>
+            Điều phối &amp; Hỗ trợ quyết định
+          </span>
           <h1 className={styles.title}>
             Trung tâm Hỗ trợ Ra quyết định (Manager)
           </h1>
           <p className={styles.subtitle}>
-            Xin chào, <strong>{user?.fullName || "Quản lý cửa hàng"}</strong>.
-            Theo dõi dự báo nhu cầu bán lẻ và duyệt các đề xuất nhập hàng tự
-            động từ AI.
+            Xin chào, <strong>{displayName}</strong>. Theo dõi dự báo nhu cầu
+            bán lẻ và duyệt các đề xuất nhập hàng tự động từ AI.
           </p>
         </div>
 

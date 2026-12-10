@@ -17,7 +17,15 @@
 }
 
 .titleGroup {
-  max-width: 560px;
+  max-width: 580px;
+}
+
+.badgeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-block-end: 8px;
 }
 
 .roleTag {
@@ -29,7 +37,17 @@
   color: #0f766e;
   font-size: 11.5px;
   font-weight: 700;
-  margin-block-end: 8px;
+}
+
+.shiftTag {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .title {
@@ -115,13 +133,18 @@
   }
 }
 
+/* 4 thẻ chỉ số phục vụ trực tiếp quầy bán */
 .kpiGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   margin-block-end: 20px;
 
-  @media (max-width: 1024px) {
+  @media (max-width: 1280px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 680px) {
     grid-template-columns: 1fr;
   }
 }
@@ -129,7 +152,7 @@
 .kpiCard {
   text-align: left;
   border-radius: 14px;
-  padding: 20px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -188,6 +211,20 @@
   }
 }
 
+.kpiBlue {
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border: 1px solid #7dd3fc;
+
+  .kpiIconBox {
+    background: #0284c7;
+    color: #ffffff;
+  }
+
+  .kpiValue {
+    color: #0c4a6e;
+  }
+}
+
 .kpiHeaderTop {
   display: flex;
   align-items: center;
@@ -206,15 +243,16 @@
 }
 
 .kpiLabel {
-  font-size: 15px;
+  font-size: 11.5px;
   font-weight: 800;
   letter-spacing: 0.03em;
   color: #334155;
   text-transform: uppercase;
+  line-height: 1.25;
 }
 
 .kpiValue {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.015em;
   line-height: 1.15;
@@ -222,9 +260,10 @@
 
 .kpiPillTeal,
 .kpiPillAmber,
-.kpiPillRed {
+.kpiPillRed,
+.kpiPillBlue {
   display: inline-block;
-  padding: 5px 11px;
+  padding: 5px 10px;
   border-radius: 6px;
   background: #ffffff;
   font-size: 11.5px;
@@ -247,10 +286,17 @@
   color: #b91c1c;
 }
 
+.kpiPillBlue {
+  border: 1px solid #38bdf8;
+  color: #0369a1;
+}
+
+/* Cảnh báo & Checklist */
 .mainSplitGrid {
   display: grid;
   grid-template-columns: 1.45fr 1fr;
   gap: 18px;
+  margin-block-end: 20px;
 
   @media (max-width: 1100px) {
     grid-template-columns: 1fr;
@@ -405,4 +451,122 @@
   padding: 24px 12px;
   color: #94a3b8;
   font-size: 13px;
+}
+
+/* Lối tắt nghiệp vụ */
+.shortcutSection {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.shortcutHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block-end: 14px;
+
+  h2 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  span {
+    font-size: 12px;
+    color: #64748b;
+  }
+}
+
+.shortcutGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+
+  @media (max-width: 1024px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.shortcutCard {
+  text-align: left;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+
+  &:hover {
+    background: #ffffff;
+    border-color: #0d9488;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+
+    .shortcutArrow {
+      color: #0d9488;
+      transform: translateX(3px);
+    }
+  }
+}
+
+.shortcutIcon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.shortcutTeal {
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.shortcutAmber {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.shortcutBlue {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.shortcutBody {
+  flex: 1;
+  min-width: 0;
+
+  strong {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-block-end: 3px;
+  }
+
+  p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #64748b;
+  }
+}
+
+.shortcutArrow {
+  color: #94a3b8;
+  flex-shrink: 0;
+  transition:
+    transform 0.15s ease,
+    color 0.15s ease;
 }
