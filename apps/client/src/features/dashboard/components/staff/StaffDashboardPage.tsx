@@ -18,12 +18,14 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 import { getDisplayUserName } from "@/features/auth/utils/userDisplay";
 import { usePharmacyOverview } from "@/features/inventory/hooks/usePharmacyOverview";
 import styles from "./StaffDashboardPage.module.scss";
+import { getStoredPharmacySettings } from "../../../setting/hooks/useAdminSettings";
 
 function getCurrentShiftLabel(): string {
+  const s = getStoredPharmacySettings();
   const hour = new Date().getHours();
-  if (hour >= 6 && hour < 13) return "Ca sáng (06:00 – 13:00)";
-  if (hour >= 13 && hour < 18) return "Ca chiều (13:00 – 18:00)";
-  return "Ca tối (18:00 – 22:00)";
+  if (hour >= 6 && hour < 13) return `Ca sáng (${s.morningShift})`;
+  if (hour >= 13 && hour < 18) return `Ca chiều (${s.afternoonShift})`;
+  return `Ca tối (${s.eveningShift})`;
 }
 
 async function fetchCustomersCountFromApi(): Promise<number | null> {

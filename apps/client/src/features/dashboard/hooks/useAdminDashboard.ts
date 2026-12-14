@@ -6,6 +6,7 @@ import {
   type INearExpiryBatch,
 } from "../../inventory/api/inventory.api";
 import type { IProductItem, IProductUnit } from "@pharmacy/shared";
+import { getStoredPharmacySettings } from "../../setting/hooks/useAdminSettings";
 
 export interface IDashboardFefoRow {
   id: string;
@@ -49,6 +50,7 @@ export const useAdminDashboard = () => {
   const [lowOrOutStockCount, setLowOrOutStockCount] = useState(0);
   const [nearExpiryCount, setNearExpiryCount] = useState(0);
   const [nearExpiryCapital, setNearExpiryCapital] = useState(0);
+  const [nearExpiryDaysLimit, setNearExpiryDaysLimit] = useState(90);
 
   const [priorityRows, setPriorityRows] = useState<IDashboardFefoRow[]>([]);
   const [categoryCapitals, setCategoryCapitals] = useState<
@@ -61,6 +63,11 @@ export const useAdminDashboard = () => {
     setError(null);
 
     try {
+      const appSettings = getStoredPharmacySettings();
+      const alertDays = Number(appSettings.nearExpiryAlertDays) || 90;
+      const defaultSafetyStock = Number(appSettings.defaultSafetyStock) || 5;
+      setNearExpiryDaysLimit(alertDays);
+
       const [overviewRes, ordersRes, nearExpiryRes] = await Promise.allSettled([
         pharmacyApi.getOverview(),
         inventoryApi.getPurchaseOrders(),
@@ -106,7 +113,7 @@ export const useAdminDashboard = () => {
             (p as unknown as { stockQuantity?: number }).stockQuantity ??
             0,
         );
-        const threshold = Number(p.safetyStockThreshold ?? 5);
+        const threshold = Number(p.safetyStockThreshold ?? defaultSafetyStock);
 
         if (stock === 0 || (threshold > 0 && stock <= threshold)) {
           lowOutCnt++;
@@ -196,7 +203,9 @@ export const useAdminDashboard = () => {
           (exp.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
         );
         return (
-          days <= 90 && days >= 0 && Number(batch.quantityRemaining || 0) > 0
+          days <= alertDays &&
+          days >= 0 &&
+          Number(batch.quantityRemaining || 0) > 0
         );
       });
 
@@ -248,7 +257,7 @@ export const useAdminDashboard = () => {
             quantityRemaining: quantity,
             baseUnit: baseUnitName,
             daysUntilExpiry: daysLeft,
-            statusTag: daysLeft <= 90 ? "NEAR_EXPIRY" : "FEFO_PRIORITY",
+            statusTag: daysLeft <= alertDays ? "NEAR_EXPIRY" : "FEFO_PRIORITY",
             statusLabel: `Cận hạn (${daysLeft}d)`,
           };
         });
@@ -308,6 +317,7 @@ export const useAdminDashboard = () => {
     lowOrOutStockCount,
     nearExpiryCount,
     nearExpiryCapital,
+    nearExpiryDaysLimit,
 
     priorityRows,
     categoryCapitals,

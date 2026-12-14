@@ -103,13 +103,17 @@ export function usePosCheckout(
         target.product.units[0];
       if (!newUnit) return prev;
 
-      const maxQty = Math.max(
-        1,
-        Math.floor(
-          target.product.totalBaseStock / Math.max(1, newUnit.conversionToBase),
-        ),
+      const rawMaxQty = Math.floor(
+        target.product.totalBaseStock / Math.max(1, newUnit.conversionToBase),
       );
-      const clampedQty = Math.min(maxQty, target.quantity);
+      if (rawMaxQty <= 0) {
+        setErrorMsg(
+          `Tồn kho hiện tại (${target.product.totalBaseStock} ĐV gốc) không đủ 1 ${newUnit.unitName}.`,
+        );
+        return prev;
+      }
+
+      const clampedQty = Math.min(rawMaxQty, target.quantity);
       const mergedKey = buildLineKey(target.product.id, newUnit.id);
 
       const withoutCurrent = prev.filter((item) => item.lineKey !== lineKey);
@@ -121,7 +125,7 @@ export function usePosCheckout(
         const next = [...withoutCurrent];
         next[dupIdx] = {
           ...next[dupIdx],
-          quantity: Math.min(maxQty, next[dupIdx].quantity + clampedQty),
+          quantity: Math.min(rawMaxQty, next[dupIdx].quantity + clampedQty),
         };
         return next;
       }

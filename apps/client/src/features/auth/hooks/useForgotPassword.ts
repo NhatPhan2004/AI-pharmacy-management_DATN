@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import axios from "axios";
 import { authApi } from "../api/auth.api";
 
 export function useForgotPassword() {
@@ -17,30 +18,49 @@ export function useForgotPassword() {
     const email = forgotEmail.trim();
 
     if (username.length < 3) {
-      setForgotMessage("The Login name must be at least 3 characters long.");
+      setForgotMessage("Tên đăng nhập phải có ít nhất 3 ký tự.");
       return;
     }
 
     if (!email) {
-      setForgotMessage("Please enter your email address.");
+      setForgotMessage("Vui lòng nhập email của bạn.");
       return;
     }
 
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
     if (!emailPattern.test(email)) {
-      setForgotMessage("Email is not valid.");
+      setForgotMessage("Địa chỉ email không hợp lệ.");
       return;
     }
 
     setIsLoading(true);
 
     try {
-      await authApi.forgotPassword({ username, email });
-    } catch {
+      const res = await authApi.forgotPassword({ username, email });
+      const payload = res as unknown as {
+        message?: string;
+        data?: { message?: string };
+      };
       setForgotMessage(
-        "The password reset feature is not yet connected to the server.",
+        payload?.message ||
+          payload?.data?.message ||
+          "Yêu cầu khôi phục mật khẩu đã được xử lý.",
       );
+    } catch (error: unknown) {
+      if (axios.isAxiosError<{ message?: string | string[] }>(error)) {
+        const msg = error.response?.data?.message;
+        setForgotMessage(
+          Array.isArray(msg)
+            ? msg.join(", ")
+            : typeof msg === "string"
+              ? msg
+              : "Không thể khôi phục mật khẩu. Vui lòng kiểm tra lại thông tin.",
+        );
+      } else {
+        setForgotMessage(
+          "Chức năng quên mật khẩu chưa kết nối được tới máy chủ.",
+        );
+      }
     } finally {
       setIsLoading(false);
     }

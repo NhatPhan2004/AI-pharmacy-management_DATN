@@ -10,6 +10,9 @@ import { InventoryWarehousePage } from "@/features/inventory/page/InventoryWareh
 import { PosPage } from "@/features/pos/PosPage";
 import { StaffManagementPage } from "@/features/users/StaffManagementPage";
 import { CustomersPage } from "@/features/customers/CustomersPage";
+import { AdminReportsPage } from "@/features/reports";
+import { AdminSettingsPage } from "@/features/setting/AdminSettingsPage";
+import { StaffAccountPage } from "@/features/account/StaffAccountPage";
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -37,6 +40,9 @@ export const AppRoutes: React.FC = () => {
             />
             <Route path="/pos" element={<PosPage />} />
             <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/reports" element={<AdminReportsPage />} />
+            <Route path="/settings" element={<AdminSettingsPage />} />
+            <Route path="/profile" element={<StaffAccountPage />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={[RoleType.MANAGER]} />}>

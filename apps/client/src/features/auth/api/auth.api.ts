@@ -32,6 +32,11 @@ export interface ForgotPasswordRequest {
   email: string;
 }
 
+export interface ForgotPasswordResponse {
+  success: boolean;
+  message: string;
+}
+
 export type ContactRequestCategory =
   | "LOGIN_ISSUE"
   | "ACCOUNT_LOCKED"
@@ -56,9 +61,15 @@ export const authApi = {
     return response.data.data;
   },
 
-  async forgotPassword(payload: ForgotPasswordRequest): Promise<never> {
-    void payload;
-    throw new Error("PASSWORD_RESET_API_NOT_IMPLEMENTED");
+  async forgotPassword(
+    payload: ForgotPasswordRequest,
+  ): Promise<ForgotPasswordResponse> {
+    const response = await axios.post<ApiResponse<ForgotPasswordResponse>>(
+      "/api/v1/auth/forgot-password",
+      payload,
+    );
+
+    return response.data.data;
   },
 
   async contactAdmin(payload: ContactAdminRequest): Promise<never> {

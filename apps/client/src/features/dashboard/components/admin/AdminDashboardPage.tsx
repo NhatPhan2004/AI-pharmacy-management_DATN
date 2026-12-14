@@ -33,6 +33,7 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
     lowOrOutStockCount,
     nearExpiryCount,
     nearExpiryCapital,
+    nearExpiryDaysLimit,
     priorityRows,
     categoryCapitals,
     donutGradient,
@@ -141,7 +142,7 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
             <div className={`${styles.kpiIconBox} ${styles.red}`}>
               <Clock size={17} />
             </div>
-            <span className={styles.kpiLabel}>LÔ CẬN HẠN (&lt; 90 NGÀY)</span>
+            <span className={styles.kpiLabel}>LÔ CẬN HẠN</span>
           </div>
           <div className={`${styles.kpiValue} ${styles.kpiValueRed}`}>
             {isLoading ? "..." : `${nearExpiryCount} lô FEFO`}
@@ -319,8 +320,8 @@ export const AdminDashboardPage: React.FC<Props> = ({ userName }) => {
             <ul className={styles.aiList}>
               <li>
                 {nearExpiryCount > 0
-                  ? `Đang có ${nearExpiryCount} lô cận hạn (< 90 ngày) cần ưu tiên xuất trước tại quầy POS theo nguyên tắc FEFO.`
-                  : "Tất cả các lô thuốc trong kho đều đang có hạn sử dụng an toàn (> 90 ngày)."}
+                  ? `Đang có ${nearExpiryCount} lô cận hạn (≤ ${nearExpiryDaysLimit} ngày) cần ưu tiên xuất trước tại quầy POS theo nguyên tắc FEFO.`
+                  : `Tất cả các lô thuốc trong kho đều đang có hạn sử dụng an toàn (> ${nearExpiryDaysLimit} ngày).`}
               </li>
               <li>
                 {lowOrOutStockCount > 0

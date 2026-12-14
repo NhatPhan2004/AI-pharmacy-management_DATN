@@ -1,4 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -40,6 +44,62 @@ export class AuthService {
     }
 
     return this.generateTokens(user);
+  }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .addSelect('user.password_hash')
+      .where('user.id = :id', { id: userId })
+      .getOne();
+
+    if (!user || !(await bcrypt.compare(currentPassword, user.password_hash))) {
+      throw new UnauthorizedException('Mật khẩu hiện tại không chính xác.');
+    }
+
+    user.password_hash = await bcrypt.hash(newPassword, 10);
+    await this.userRepository.save(user);
+
+    return { success: true, message: 'Đổi mật khẩu thành công.' };
+  }
+
+  async forgotPassword(username: string, email?: string) {
+    const normalizedUsername = username.trim().toLowerCase();
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .addSelect('user.password_hash')
+      .where('LOWER(user.username) = :username', {
+        username: normalizedUsername,
+      })
+      .getOne();
+
+    if (!user || !user.is_active) {
+      throw new NotFoundException(
+        'Không tìm thấy tài khoản hoạt động khớp với thông tin đã nhập.',
+      );
+    }
+
+    const userWithEmail = user as User & { email?: string | null };
+    if (
+      email &&
+      userWithEmail.email &&
+      userWithEmail.email.trim().toLowerCase() !== email.trim().toLowerCase()
+    ) {
+      throw new NotFoundException('Email không khớp với tài khoản đã đăng ký.');
+    }
+
+    const tempPassword = `${normalizedUsername.slice(0, 4)}@123456`;
+    user.password_hash = await bcrypt.hash(tempPassword, 10);
+    await this.userRepository.save(user);
+
+    return {
+      success: true,
+      message: `Đã cấp lại mật khẩu tạm thời: ${tempPassword} — vui lòng đăng nhập và đổi lại mật khẩu ngay.`,
+    };
   }
 
   async refreshToken(dto: RefreshTokenDto) {
@@ -88,6 +148,7 @@ export class AuthService {
         id: user.id,
         username: user.username,
         full_name: user.full_name,
+        phone: user.phone || '',
         role: user.role.code,
       },
     };

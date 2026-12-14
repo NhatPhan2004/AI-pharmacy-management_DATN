@@ -197,9 +197,12 @@ export class PosService {
         }
 
         let leftToDeduct = requiredBaseQty;
-        for (const batch of batches) {
+        let remainingLineSubtotal = lineTotal;
+
+        for (let i = 0; i < batches.length; i++) {
           if (leftToDeduct <= 0) break;
 
+          const batch = batches[i];
           const deductQty = Math.min(
             Number(batch.quantityRemaining),
             leftToDeduct,
@@ -208,13 +211,14 @@ export class PosService {
           leftToDeduct -= deductQty;
           batchesToSave.push(batch);
 
-          const allocatedQuantityInUnit = Math.max(
-            1,
-            Math.round(deductQty / conversionFactor),
+          const isLastAllocation = leftToDeduct === 0;
+          const allocatedQuantityInUnit = Number(
+            (deductQty / conversionFactor).toFixed(4),
           );
-          const allocatedSubtotal = Math.round(
-            (deductQty / requiredBaseQty) * lineTotal,
-          );
+          const allocatedSubtotal = isLastAllocation
+            ? remainingLineSubtotal
+            : Math.round((deductQty / requiredBaseQty) * lineTotal);
+          remainingLineSubtotal -= allocatedSubtotal;
 
           itemsDraft.push({
             productId: product.id,
