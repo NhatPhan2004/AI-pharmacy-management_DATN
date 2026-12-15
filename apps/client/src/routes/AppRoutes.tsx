@@ -4,6 +4,7 @@ import LoginPage from "@/features/auth/LoginPage";
 import { MainLayout } from "@/layouts/MainLayout";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { DashboardRouter } from "@/features/dashboard/DashboardRouter";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { RoleType } from "@pharmacy/shared";
 import { PharmacyManagementPage } from "@/features/inventory/page/PharmacyManagementPage";
 import { InventoryWarehousePage } from "@/features/inventory/page/InventoryWarehousePage";
@@ -13,8 +14,14 @@ import { CustomersPage } from "@/features/customers/CustomersPage";
 import { AdminReportsPage } from "@/features/reports";
 import { AdminSettingsPage } from "@/features/setting/AdminSettingsPage";
 import { StaffAccountPage } from "@/features/account/StaffAccountPage";
+import { ManagerDecisionPage } from "@/features/decision/components/ManagerDecisionPage";
+import { ManagerReportsPage } from "@/features/decision/components/ManagerReportsPage";
+import { AdminAiAnalyticsPage } from "@/features/analytics/AdminAiAnalyticsPage";
+import { ManagerSettingsPage } from "@/features/decision/components/ManagerSettingsPage";
 
 export const AppRoutes: React.FC = () => {
+  const { user } = useAuth();
+
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -24,11 +31,14 @@ export const AppRoutes: React.FC = () => {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardRouter />} />
 
+          {/* ADMIN routes */}
           <Route element={<ProtectedRoute allowedRoles={[RoleType.ADMIN]} />}>
             <Route path="/inventory" element={<InventoryWarehousePage />} />
             <Route path="/admin/staff" element={<StaffManagementPage />} />
+            <Route path="/analytics/ai" element={<AdminAiAnalyticsPage />} />
           </Route>
 
+          {/* ADMIN & STAFF routes */}
           <Route
             element={
               <ProtectedRoute allowedRoles={[RoleType.ADMIN, RoleType.STAFF]} />
@@ -40,23 +50,35 @@ export const AppRoutes: React.FC = () => {
             />
             <Route path="/pos" element={<PosPage />} />
             <Route path="/customers" element={<CustomersPage />} />
-            <Route path="/reports" element={<AdminReportsPage />} />
-            <Route path="/settings" element={<AdminSettingsPage />} />
+          </Route>
+
+          {/* STAFF account route */}
+          <Route element={<ProtectedRoute allowedRoles={[RoleType.STAFF]} />}>
             <Route path="/profile" element={<StaffAccountPage />} />
           </Route>
 
+          {/* MANAGER routes */}
           <Route element={<ProtectedRoute allowedRoles={[RoleType.MANAGER]} />}>
-            <Route
-              path="/decision-ai"
-              element={<div>Màn hình Duyệt Gợi ý Nhập Hàng AI</div>}
-            />
+            <Route path="/decision-ai" element={<ManagerDecisionPage />} />
+            <Route path="/reports" element={<ManagerReportsPage />} />
           </Route>
 
+          {/* ADMIN reports route */}
+          <Route element={<ProtectedRoute allowedRoles={[RoleType.ADMIN]} />}>
+            <Route path="/reports" element={<AdminReportsPage />} />
+          </Route>
+
+          {/* Shared /settings route theo role */}
           <Route
-            path="/reports"
-            element={<div>Báo cáo Doanh thu & Luân chuyển</div>}
+            path="/settings"
+            element={
+              user?.role === RoleType.MANAGER ? (
+                <ManagerSettingsPage />
+              ) : (
+                <AdminSettingsPage />
+              )
+            }
           />
-          <Route path="/settings" element={<div>Cài đặt hệ thống</div>} />
         </Route>
       </Route>
 
