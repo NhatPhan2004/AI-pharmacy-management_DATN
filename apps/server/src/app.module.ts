@@ -24,6 +24,7 @@ import { PosModule } from './modules/pos/pos.module';
 import { PosOrder } from './modules/pos/entities/pos-order.entity';
 import { PosOrderItem } from './modules/pos/entities/pos-order-item.entity';
 import { CustomersModule } from './modules/customers/customers.module';
+import { AiModule } from './modules/ai-engine/ai.module';
 
 @Module({
   imports: [
@@ -64,6 +65,7 @@ import { CustomersModule } from './modules/customers/customers.module';
     SuppliersModule,
     PosModule,
     CustomersModule,
+    AiModule,
   ],
 })
 export class AppModule implements OnApplicationBootstrap {

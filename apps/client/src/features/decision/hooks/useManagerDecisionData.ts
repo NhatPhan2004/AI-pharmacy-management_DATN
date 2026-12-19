@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { apiClient } from "../../inventory/api/inventory.api";
+import { useLiveManagerSettings } from "./useManagerSettings";
 
 export interface ManagerProductOverview {
   id: string;
@@ -63,11 +64,16 @@ export interface ReorderItem {
   safetyStock: number;
   leadTimeDays: number;
   avgDailyDemand: number;
+  forecastDailyDemand?: number;
+  forecastId?: number | string | null;
   ropThreshold: number;
   suggestedQty: number;
   estimatedCost: number;
   urgency: "CRITICAL" | "WARNING" | "NORMAL";
   status: DecisionStatus;
+  confidenceScore?: number;
+  forecastMethod?: string;
+  confidenceLabel?: string;
   aiExplain: string;
 }
 
@@ -81,7 +87,40 @@ export interface FefoAlertItem {
   quantityRemaining: number;
   unitName: string;
   estimatedValue: number;
+  expiryRisk?: string;
   aiExplain: string;
+}
+
+export interface SavedReorderPlanSummary {
+  id: number | string;
+  planCode: string;
+  status: string;
+  aiExplanationSummary: string | null;
+  createdAt: string;
+  itemsCount: number | string;
+}
+
+export interface SavedReorderPlanDetailItem {
+  id: number | string;
+  productId: number | string;
+  sku: string;
+  productName: string;
+  unitName: string;
+  forecastId: number | string | null;
+  currentStock: number;
+  suggestedQuantity: number;
+  algorithmReasoning: string | null;
+  predictedQuantity: number | null;
+  confidenceScore: number | null;
+  modelUsed: string | null;
+}
+
+interface AiOverviewPayload {
+  totalRevenue?: number;
+  totalStockValue?: number;
+  executiveSummary?: string;
+  reorderSuggestions?: Array<Omit<ReorderItem, "status">>;
+  fefoAlerts?: FefoAlertItem[];
 }
 
 const STORAGE_DECISION_KEY = "pharmai_manager_decision_map_v1";
@@ -92,7 +131,7 @@ function readStorageMap<T>(key: string): Record<string, T> {
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return {};
-    const parsed = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
     return parsed && typeof parsed === "object"
       ? (parsed as Record<string, T>)
       : {};
@@ -116,20 +155,97 @@ function unwrapArray<T>(raw: unknown): T[] {
   return [];
 }
 
-async function requestManagerSources() {
-  return Promise.allSettled([
-    apiClient.get("/products/overview"),
-    apiClient.get("/inventory/near-expiry", { params: { days: 90 } }),
-    apiClient.get("/pos/orders", { params: { limit: 100 } }),
-  ]);
+function unwrapAiOverview(raw: unknown): AiOverviewPayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as { data?: AiOverviewPayload } & AiOverviewPayload;
+  if (
+    obj.data &&
+    typeof obj.data === "object" &&
+    "reorderSuggestions" in obj.data
+  ) {
+    return obj.data;
+  }
+  if ("reorderSuggestions" in obj) {
+    return obj;
+  }
+  return null;
 }
 
-export function useManagerDecisionData(leadTimeDays = 3) {
+function unwrapPlansList(raw: unknown): SavedReorderPlanSummary[] {
+  if (!raw || typeof raw !== "object") return [];
+  const obj = raw as {
+    data?: { plans?: unknown };
+    plans?: unknown;
+  };
+  const list = obj.data?.plans ?? obj.plans;
+  return Array.isArray(list) ? (list as SavedReorderPlanSummary[]) : [];
+}
+
+async function fetchAiOverview(params: {
+  leadTimeDays: number;
+  forecastCycleDays: number;
+  nearExpiryDays: number;
+}): Promise<AiOverviewPayload | null> {
+  try {
+    const aiRes = await apiClient.get("/ai/manager-overview", { params });
+    return unwrapAiOverview(aiRes.data);
+  } catch {
+    return null;
+  }
+}
+
+async function fetchManagerBundle(params: {
+  leadTimeDays: number;
+  forecastCycleDays: number;
+  nearExpiryDays: number;
+}) {
+  const [aiPayload, [prodRes, batchRes, orderRes, plansRes]] =
+    await Promise.all([
+      fetchAiOverview(params),
+      Promise.allSettled([
+        apiClient.get("/products/overview"),
+        apiClient.get("/inventory/near-expiry", {
+          params: { days: params.nearExpiryDays },
+        }),
+        apiClient.get("/pos/orders", { params: { limit: 100 } }),
+        apiClient.get("/ai/reorder-plans"),
+      ]),
+    ]);
+
+  return {
+    aiPayload,
+    products:
+      prodRes.status === "fulfilled"
+        ? unwrapArray<ManagerProductOverview>(prodRes.value.data)
+        : null,
+    batches:
+      batchRes.status === "fulfilled"
+        ? unwrapArray<ManagerNearExpiryBatch>(batchRes.value.data)
+        : null,
+    orders:
+      orderRes.status === "fulfilled"
+        ? unwrapArray<ManagerPosOrder>(orderRes.value.data)
+        : null,
+    savedPlans:
+      plansRes.status === "fulfilled"
+        ? unwrapPlansList(plansRes.value.data)
+        : null,
+  };
+}
+
+export function useManagerDecisionData(overrideLeadTimeDays?: number) {
+  const settings = useLiveManagerSettings();
+  const leadTimeDays = overrideLeadTimeDays ?? settings.leadTimeDays;
+  const forecastCycleDays = settings.forecastCycleDays;
+  const nearExpiryDays = settings.nearExpiryDays;
+
   const [products, setProducts] = useState<ManagerProductOverview[]>([]);
   const [nearExpiryBatches, setNearExpiryBatches] = useState<
     ManagerNearExpiryBatch[]
   >([]);
   const [orders, setOrders] = useState<ManagerPosOrder[]>([]);
+  const [aiOverview, setAiOverview] = useState<AiOverviewPayload | null>(null);
+  const [savedPlans, setSavedPlans] = useState<SavedReorderPlanSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [decisionMap, setDecisionMap] = useState<
@@ -162,61 +278,60 @@ export function useManagerDecisionData(leadTimeDays = 3) {
     }
   }, [customQtyMap]);
 
-  const applyResults = useCallback(
-    ([prodRes, batchRes, orderRes]: Awaited<
-      ReturnType<typeof requestManagerSources>
-    >) => {
-      setErrorMsg(null);
-      if (prodRes.status === "fulfilled") {
-        setProducts(unwrapArray<ManagerProductOverview>(prodRes.value.data));
-      }
-      if (batchRes.status === "fulfilled") {
-        setNearExpiryBatches(
-          unwrapArray<ManagerNearExpiryBatch>(batchRes.value.data),
-        );
-      }
-      if (orderRes.status === "fulfilled") {
-        setOrders(unwrapArray<ManagerPosOrder>(orderRes.value.data));
-      }
-    },
-    [],
-  );
-
   useEffect(() => {
     let active = true;
 
-    requestManagerSources()
-      .then((results) => {
+    const runInitialLoad = async () => {
+      try {
+        const bundle = await fetchManagerBundle({
+          leadTimeDays,
+          forecastCycleDays,
+          nearExpiryDays,
+        });
         if (!active) return;
-        applyResults(results);
-      })
-      .catch(() => {
+        setErrorMsg(null);
+        setAiOverview(bundle.aiPayload);
+        if (bundle.products) setProducts(bundle.products);
+        if (bundle.batches) setNearExpiryBatches(bundle.batches);
+        if (bundle.orders) setOrders(bundle.orders);
+        if (bundle.savedPlans) setSavedPlans(bundle.savedPlans);
+      } catch {
         if (active) {
-          setErrorMsg("Không thể tải đầy đủ dữ liệu vận hành từ máy chủ.");
+          setErrorMsg("Không thể tải đầy đủ dữ liệu phân tích & vận hành.");
         }
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+
+    void runInitialLoad();
 
     return () => {
       active = false;
     };
-  }, [applyResults]);
+  }, [leadTimeDays, forecastCycleDays, nearExpiryDays]);
 
   const refetch = useCallback(async () => {
     setLoading(true);
     try {
-      const results = await requestManagerSources();
-      applyResults(results);
+      const bundle = await fetchManagerBundle({
+        leadTimeDays,
+        forecastCycleDays,
+        nearExpiryDays,
+      });
+      setErrorMsg(null);
+      setAiOverview(bundle.aiPayload);
+      if (bundle.products) setProducts(bundle.products);
+      if (bundle.batches) setNearExpiryBatches(bundle.batches);
+      if (bundle.orders) setOrders(bundle.orders);
+      if (bundle.savedPlans) setSavedPlans(bundle.savedPlans);
     } catch {
-      setErrorMsg("Không thể tải đầy đủ dữ liệu vận hành từ máy chủ.");
+      setErrorMsg("Không thể tải đầy đủ dữ liệu phân tích & vận hành.");
     } finally {
       setLoading(false);
     }
-  }, [applyResults]);
+  }, [leadTimeDays, forecastCycleDays, nearExpiryDays]);
 
-  // Tốc độ bán trung bình/ngày theo productId từ lịch sử đơn POS thật
   const dailyDemandByProduct = useMemo(() => {
     const qtyByProd = new Map<string, number>();
     const dates = orders
@@ -248,18 +363,33 @@ export function useManagerDecisionData(leadTimeDays = 3) {
     return avgMap;
   }, [orders]);
 
-  // Tính ROP, Safety Stock & Gợi ý nhập hàng từ dữ liệu thật
   const reorderSuggestions = useMemo<ReorderItem[]>(() => {
+    if (aiOverview?.reorderSuggestions?.length) {
+      return aiOverview.reorderSuggestions.map((item) => {
+        const suggestedQty = customQtyMap[item.productId] ?? item.suggestedQty;
+        const estimatedCost = Math.round(suggestedQty * item.unitPrice * 0.75);
+        return {
+          ...item,
+          suggestedQty,
+          estimatedCost,
+          status: decisionMap[item.productId] ?? "PENDING",
+        };
+      });
+    }
+
     return products
       .map((p) => {
         const currentStock = Number(p.totalBaseStock ?? 0);
         const safetyStock = Math.max(10, Number(p.safetyStockThreshold ?? 20));
         const avgDailyDemand = dailyDemandByProduct.get(p.id) ?? 0;
         const effectiveDemand = avgDailyDemand > 0 ? avgDailyDemand : 5;
+        const forecastDailyDemand = Number((effectiveDemand * 1.05).toFixed(2));
         const ropThreshold = Math.ceil(
-          effectiveDemand * leadTimeDays + safetyStock,
+          forecastDailyDemand * leadTimeDays + safetyStock,
         );
-        const targetStock = Math.ceil(effectiveDemand * 14 + safetyStock);
+        const targetStock = Math.ceil(
+          forecastDailyDemand * forecastCycleDays + safetyStock,
+        );
         const baseSuggestion = Math.max(0, targetStock - currentStock);
         const suggestedQty = customQtyMap[p.id] ?? baseSuggestion;
         const unitName = p.baseUnitName || "ĐV gốc";
@@ -275,11 +405,9 @@ export function useManagerDecisionData(leadTimeDays = 3) {
         else if (currentStock <= ropThreshold) urgency = "WARNING";
 
         const aiExplain =
-          currentStock <= safetyStock
-            ? `Tồn kho hiện tại (${currentStock} ${unitName}) đã rơi xuống dưới mức an toàn (${safetyStock} ${unitName}), thấp hơn ngưỡng ROP (${ropThreshold} ${unitName}). Với tốc độ bán ~${effectiveDemand} ${unitName}/ngày và Lead Time ${leadTimeDays} ngày, nên duyệt nhập ${suggestedQty} ${unitName} sớm để tránh đứt hàng.`
-            : currentStock <= ropThreshold
-              ? `Tồn kho (${currentStock} ${unitName}) đã chạm vùng đặt hàng lại ROP (${ropThreshold} ${unitName}). Đề xuất nhập ${suggestedQty} ${unitName} nhằm duy trì đủ tồn cho 14 ngày bán hàng tiếp theo.`
-              : `Tồn kho (${currentStock} ${unitName}) đang cao hơn ngưỡng ROP (${ropThreshold} ${unitName}), chưa cần nhập gấp ở chu kỳ này.`;
+          `[Dự báo ${forecastCycleDays} ngày] Sức bán ~${effectiveDemand} ${unitName}/ngày ` +
+          `(dự báo ~${forecastDailyDemand} ${unitName}/ngày). Tồn ${currentStock}/${ropThreshold} ${unitName}, ` +
+          `gợi ý nhập ${suggestedQty} ${unitName} (Lead Time ${leadTimeDays} ngày).`;
 
         return {
           id: p.id,
@@ -293,10 +421,15 @@ export function useManagerDecisionData(leadTimeDays = 3) {
           safetyStock,
           leadTimeDays,
           avgDailyDemand: effectiveDemand,
+          forecastDailyDemand,
+          forecastId: null,
           ropThreshold,
           suggestedQty,
           estimatedCost,
           urgency,
+          confidenceScore: 76,
+          forecastMethod: "Local-Forecast-Fallback",
+          confidenceLabel: "Dự phòng cục bộ",
           status: decisionMap[p.id] ?? "PENDING",
           aiExplain,
         };
@@ -307,10 +440,21 @@ export function useManagerDecisionData(leadTimeDays = 3) {
           a.currentStock / Math.max(1, a.ropThreshold) -
           b.currentStock / Math.max(1, b.ropThreshold),
       );
-  }, [products, dailyDemandByProduct, leadTimeDays, customQtyMap, decisionMap]);
+  }, [
+    aiOverview,
+    products,
+    dailyDemandByProduct,
+    leadTimeDays,
+    forecastCycleDays,
+    customQtyMap,
+    decisionMap,
+  ]);
 
-  // Danh sách lô cận hạn ưu tiên FEFO
   const fefoAlerts = useMemo<FefoAlertItem[]>(() => {
+    if (aiOverview?.fefoAlerts?.length) {
+      return aiOverview.fefoAlerts;
+    }
+
     return nearExpiryBatches
       .map((b) => {
         const expTime = new Date(b.expiryDate).getTime();
@@ -329,15 +473,17 @@ export function useManagerDecisionData(leadTimeDays = 3) {
           quantityRemaining: qty,
           unitName,
           estimatedValue: Math.round(qty * price),
+          expiryRisk:
+            daysLeft <= 0 ? "EXPIRED" : daysLeft <= 30 ? "HIGH" : "MEDIUM",
           aiExplain:
             daysLeft <= 0
-              ? `Lô ${b.batchNumber} đã hết hạn sử dụng — cần cách ly khỏi quầy bán lẻ ngay.`
-              : `Lô ${b.batchNumber} còn ${daysLeft} ngày sử dụng với tồn ${qty} ${unitName}. Cần ưu tiên xuất trước tại quầy POS theo nguyên tắc FEFO.`,
+              ? `Lô ${b.batchNumber} đã hết hạn — cần cách ly khỏi quầy bán lẻ ngay.`
+              : `Lô ${b.batchNumber} còn ${daysLeft} ngày sử dụng với tồn ${qty} ${unitName}. Ưu tiên xuất trước theo FEFO.`,
         };
       })
       .filter((b) => b.quantityRemaining > 0)
       .sort((a, b) => a.daysLeft - b.daysLeft);
-  }, [nearExpiryBatches, referenceNow]);
+  }, [aiOverview, nearExpiryBatches, referenceNow]);
 
   const setItemStatus = useCallback(
     (productId: string, status: DecisionStatus) => {
@@ -362,22 +508,155 @@ export function useManagerDecisionData(leadTimeDays = 3) {
     });
   }, [reorderSuggestions]);
 
+  const refreshSavedPlans = useCallback(async () => {
+    try {
+      const res = await apiClient.get("/ai/reorder-plans");
+      setSavedPlans(unwrapPlansList(res.data));
+    } catch {
+      // Giữ danh sách hiện có nếu chưa kết nối
+    }
+  }, []);
+
+  const fetchPlanDetail = useCallback(
+    async (planId: number | string): Promise<SavedReorderPlanDetailItem[]> => {
+      try {
+        const res = await apiClient.get(`/ai/reorder-plans/${planId}`);
+        const raw = res.data as {
+          data?: { items?: unknown };
+          items?: unknown;
+        };
+        const items = raw?.data?.items ?? raw?.items;
+        return Array.isArray(items)
+          ? (items as SavedReorderPlanDetailItem[])
+          : [];
+      } catch {
+        return [];
+      }
+    },
+    [],
+  );
+
+  const saveReorderPlanToDb = useCallback(
+    async (userId?: number | string | null) => {
+      const approvedItems = reorderSuggestions
+        .filter((i) => i.status === "APPROVED" && i.suggestedQty > 0)
+        .map((i) => ({
+          productId: Number(i.productId),
+          forecastId: i.forecastId ? Number(i.forecastId) : null,
+          currentStock: Math.round(i.currentStock),
+          suggestedQuantity: Math.round(i.suggestedQty),
+          algorithmReasoning: i.aiExplain,
+        }));
+
+      if (approvedItems.length === 0) {
+        return null;
+      }
+
+      const res = await apiClient.post("/ai/reorder-plans", {
+        createdBy: userId ? Number(userId) : null,
+        approvedBy: userId ? Number(userId) : null,
+        status: "APPROVED",
+        aiExplanationSummary:
+          aiOverview?.executiveSummary ||
+          `Kế hoạch nhập bổ sung ${approvedItems.length} mặt hàng theo dự báo AI.`,
+        items: approvedItems,
+      });
+      return res.data;
+    },
+    [reorderSuggestions, aiOverview],
+  );
+
+  const requestDeepExplain = useCallback(
+    async (type: "ROP" | "FEFO", id: string): Promise<string | null> => {
+      try {
+        const res = await apiClient.post("/ai/explain-item", {
+          type,
+          id,
+          leadTimeDays,
+          forecastCycleDays,
+        });
+        const data = res.data as {
+          data?: { explanation?: string };
+          explanation?: string;
+        };
+        return data?.data?.explanation || data?.explanation || null;
+      } catch {
+        return null;
+      }
+    },
+    [leadTimeDays, forecastCycleDays],
+  );
+
+  const askAiAssistant = useCallback(
+    async (question: string): Promise<string> => {
+      try {
+        const res = await apiClient.post("/ai/assistant", {
+          question,
+          leadTimeDays,
+          forecastCycleDays,
+          nearExpiryDays,
+        });
+        const data = res.data as {
+          data?: { answer?: string };
+          answer?: string;
+        };
+        const answer = data?.data?.answer || data?.answer;
+        if (answer) return answer;
+      } catch {
+        // Fallback cục bộ nếu API chưa phản hồi
+      }
+
+      const topRop = reorderSuggestions
+        .slice(0, 3)
+        .map(
+          (i) =>
+            `• ${i.productName}: tồn ${i.currentStock}/${i.ropThreshold} ${i.unitName}, gợi ý nhập +${i.suggestedQty} ${i.unitName}`,
+        )
+        .join("\n");
+      const topFefo = fefoAlerts
+        .slice(0, 3)
+        .map(
+          (b) =>
+            `• ${b.productName} (Lô ${b.batchNumber}): còn ${b.daysLeft} ngày, tồn ${b.quantityRemaining} ${b.unitName}`,
+        )
+        .join("\n");
+
+      return `Tóm tắt theo dữ liệu hiện tại:\n${topRop || "• Chưa có mặt hàng chạm ROP"}\n${topFefo || "• Chưa có lô cận hạn"}`;
+    },
+    [
+      leadTimeDays,
+      forecastCycleDays,
+      nearExpiryDays,
+      reorderSuggestions,
+      fefoAlerts,
+    ],
+  );
+
   const totalRevenue = useMemo(
-    () => orders.reduce((sum, o) => sum + Number(o.totalAmount ?? 0), 0),
-    [orders],
+    () =>
+      typeof aiOverview?.totalRevenue === "number"
+        ? aiOverview.totalRevenue
+        : orders.reduce((sum, o) => sum + Number(o.totalAmount ?? 0), 0),
+    [aiOverview, orders],
   );
 
   const totalStockValue = useMemo(
     () =>
-      products.reduce((sum, p) => {
-        const rawPrice = Number(
-          p.baseSellingPrice ?? p.sellingPrice ?? p.unitPrice ?? 0,
-        );
-        const price = rawPrice > 0 ? rawPrice : 2000;
-        return sum + Number(p.totalBaseStock ?? 0) * price * 0.75;
-      }, 0),
-    [products],
+      typeof aiOverview?.totalStockValue === "number"
+        ? aiOverview.totalStockValue
+        : products.reduce((sum, p) => {
+            const rawPrice = Number(
+              p.baseSellingPrice ?? p.sellingPrice ?? p.unitPrice ?? 0,
+            );
+            const price = rawPrice > 0 ? rawPrice : 2000;
+            return sum + Number(p.totalBaseStock ?? 0) * price * 0.75;
+          }, 0),
+    [aiOverview, products],
   );
+
+  const executiveSummary =
+    aiOverview?.executiveSummary ||
+    `Hệ thống phân tích ${reorderSuggestions.length} mặt hàng có tín hiệu nhập hàng và ${fefoAlerts.length} lô cận hạn FEFO.`;
 
   return {
     loading,
@@ -387,10 +666,17 @@ export function useManagerDecisionData(leadTimeDays = 3) {
     orders,
     totalRevenue,
     totalStockValue,
+    executiveSummary,
     reorderSuggestions,
     fefoAlerts,
+    savedPlans,
     setItemStatus,
     setItemSuggestedQty,
     approveAllPending,
+    saveReorderPlanToDb,
+    refreshSavedPlans,
+    fetchPlanDetail,
+    requestDeepExplain,
+    askAiAssistant,
   };
 }

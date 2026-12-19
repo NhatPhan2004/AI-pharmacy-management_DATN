@@ -1,18 +1,21 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   SlidersHorizontal,
   RotateCcw,
   Save,
   CheckCircle2,
   UserCog,
-  ShieldCheck,
+  Cpu,
+  Calculator,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import {
   DEFAULT_MANAGER_SETTINGS,
   ManagerSettingsConfig,
+  normalizeManagerSettings,
+  persistManagerSettingsToServer,
   readManagerSettings,
-  writeManagerSettings,
+  syncManagerSettingsFromServer,
 } from "../hooks/useManagerSettings";
 import styles from "./ManagerSettingsPage.module.scss";
 
@@ -21,33 +24,61 @@ export const ManagerSettingsPage: React.FC = () => {
   const [form, setForm] = useState<ManagerSettingsConfig>(() =>
     readManagerSettings(),
   );
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    const normalized: ManagerSettingsConfig = {
-      leadTimeDays: Math.max(1, Math.min(60, Number(form.leadTimeDays) || 3)),
-      forecastCycleDays: Math.max(
-        1,
-        Math.min(90, Number(form.forecastCycleDays) || 14),
-      ),
-      nearExpiryDays: Math.max(
-        7,
-        Math.min(365, Number(form.nearExpiryDays) || 90),
-      ),
-      autoHighlightCritical: Boolean(form.autoHighlightCritical),
+  useEffect(() => {
+    let active = true;
+    void syncManagerSettingsFromServer().then((serverCfg) => {
+      if (active) setForm(serverCfg);
+    });
+    return () => {
+      active = false;
     };
-    setForm(normalized);
-    writeManagerSettings(normalized);
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 2500);
+  }, []);
+
+  const showNotice = (msg: string) => {
+    setStatusMessage(msg);
+    window.setTimeout(() => setStatusMessage(null), 3200);
   };
 
-  const handleReset = () => {
-    setForm(DEFAULT_MANAGER_SETTINGS);
-    writeManagerSettings(DEFAULT_MANAGER_SETTINGS);
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 2500);
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
+      const normalized = normalizeManagerSettings(form);
+      setForm(normalized);
+      const { synced, config } =
+        await persistManagerSettingsToServer(normalized);
+      setForm(config);
+      showNotice(
+        synced
+          ? "Đã lưu và đồng bộ cấu hình ROP/FEFO với hệ thống PharmAI."
+          : "Đã lưu cấu hình ROP/FEFO và áp dụng ngay cho các trang quản lý.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      setForm(DEFAULT_MANAGER_SETTINGS);
+      const { synced, config } = await persistManagerSettingsToServer(
+        DEFAULT_MANAGER_SETTINGS,
+      );
+      setForm(config);
+      showNotice(
+        synced
+          ? "Đã khôi phục cấu hình mặc định và đồng bộ với hệ thống."
+          : "Đã khôi phục cấu hình mặc định (Lead Time 3 ngày, Chu kỳ 14 ngày, FEFO 90 ngày).",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -55,32 +86,32 @@ export const ManagerSettingsPage: React.FC = () => {
       <div className={styles.headerCard}>
         <div>
           <span className={styles.badge}>
-            Cấu hình vận hành & Hỗ trợ quyết định
+            Cấu hình vận hành &amp; Hỗ trợ quyết định AI
           </span>
           <h1 className={styles.title}>Cài đặt Quản lý cửa hàng (Manager)</h1>
           <p className={styles.subtitle}>
-            Thiết lập tham số tính điểm đặt hàng lại (ROP), chu kỳ dự trù tồn
-            kho, ngưỡng cảnh báo lô cận hạn FEFO và kiểm tra thông tin tài
-            khoản.
+            Điều chỉnh trực tiếp tham số tính điểm đặt hàng lại (ROP), chu kỳ dự
+            báo nhu cầu và ngưỡng cảnh báo lô cận hạn FEFO cho toàn bộ luồng
+            điều hành.
           </p>
         </div>
       </div>
 
-      {savedNotice && (
+      {statusMessage && (
         <div className={styles.successBanner}>
           <CheckCircle2 size={17} />
-          <span>Đã lưu cấu hình vận hành của Manager.</span>
+          <span>{statusMessage}</span>
         </div>
       )}
 
       <div className={styles.gridLayout}>
-        <form className={styles.panelCard} onSubmit={handleSave}>
+        <form className={styles.panelCard} onSubmit={(e) => void handleSave(e)}>
           <div className={styles.panelHeader}>
             <SlidersHorizontal size={18} />
             <div>
-              <h2>Tham số ROP & Cảnh báo FEFO</h2>
+              <h2>Tham số ROP, Dự báo &amp; Cảnh báo FEFO</h2>
               <p>
-                Áp dụng cho luồng hỗ trợ quyết định nhập hàng và theo dõi lô
+                Áp dụng tức thì cho Tổng quan, Hỗ trợ quyết định AI và Báo cáo
               </p>
             </div>
           </div>
@@ -103,8 +134,8 @@ export const ManagerSettingsPage: React.FC = () => {
               }
             />
             <small>
-              Dùng trong công thức ROP: Nhu cầu/ngày × Lead Time + Tồn kho an
-              toàn.
+              Dùng để tính ngưỡng đặt hàng lại (ROP) theo nhu cầu dự báo trong
+              thời gian chờ nhập hàng.
             </small>
           </div>
 
@@ -126,8 +157,8 @@ export const ManagerSettingsPage: React.FC = () => {
               }
             />
             <small>
-              Mặc định 14 ngày để tính lượng tồn mục tiêu khi gợi ý nhập bổ
-              sung.
+              Xác định khung thời gian dự báo nhu cầu (`demand_forecasts`) để đề
+              xuất số lượng nhập bổ sung.
             </small>
           </div>
 
@@ -149,8 +180,8 @@ export const ManagerSettingsPage: React.FC = () => {
               }
             />
             <small>
-              Các lô có hạn sử dụng trong khoảng ngày này sẽ được đưa vào danh
-              sách ưu tiên xuất trước.
+              Các lô thuốc có hạn dùng trong khoảng ngày này sẽ được đưa vào
+              danh sách giám sát ưu tiên xuất trước (FEFO).
             </small>
           </div>
 
@@ -172,14 +203,19 @@ export const ManagerSettingsPage: React.FC = () => {
           </label>
 
           <div className={styles.actions}>
-            <button type="submit" className={styles.primaryBtn}>
+            <button
+              type="submit"
+              className={styles.primaryBtn}
+              disabled={saving}
+            >
               <Save size={16} />
-              Lưu cấu hình
+              {saving ? "Đang lưu..." : "Lưu cấu hình"}
             </button>
             <button
               type="button"
               className={styles.secondaryBtn}
-              onClick={handleReset}
+              disabled={saving}
+              onClick={() => void handleReset()}
             >
               <RotateCcw size={15} />
               Khôi phục mặc định
@@ -209,15 +245,42 @@ export const ManagerSettingsPage: React.FC = () => {
             </div>
           </div>
 
+          <div className={styles.panelCard}>
+            <div className={styles.panelHeader}>
+              <Calculator size={18} />
+              <div>
+                <h2>Quy tắc tính toán đang áp dụng</h2>
+                <p>Cập nhật theo tham số hiện hành</p>
+              </div>
+            </div>
+            <div className={styles.infoList}>
+              <div className={styles.infoRow}>
+                <span>Ngưỡng ROP</span>
+                <strong>
+                  Nhu cầu dự báo/ngày &times; {form.leadTimeDays} ngày + Tồn an
+                  toàn
+                </strong>
+              </div>
+              <div className={styles.infoRow}>
+                <span>Chu kỳ dự báo</span>
+                <strong>{form.forecastCycleDays} ngày</strong>
+              </div>
+              <div className={styles.infoRow}>
+                <span>Cửa sổ FEFO</span>
+                <strong>{form.nearExpiryDays} ngày tới</strong>
+              </div>
+            </div>
+          </div>
+
           <div className={styles.noteCard}>
             <div className={styles.noteTitle}>
-              <ShieldCheck size={17} />
-              <span>Ghi chú kiến trúc bản hiện tại & Final</span>
+              <Cpu size={17} />
+              <span>Cơ chế đồng bộ vận hành</span>
             </div>
             <p>
-              Hiện tại cấu hình được lưu trên trình duyệt để phục vụ demo nhanh.
-              Ở bản Final, các tham số ROP/FEFO sẽ đồng bộ trực tiếp với cấu
-              hình hệ thống và lịch sử kiểm toán trên backend NestJS.
+              Mọi thay đổi về Lead Time, chu kỳ dự báo và ngưỡng FEFO được áp
+              dụng trực tiếp cho động cơ dự báo, gợi ý nhập hàng và lưu vết kế
+              hoạch trên hệ thống PharmAI.
             </p>
           </div>
         </div>

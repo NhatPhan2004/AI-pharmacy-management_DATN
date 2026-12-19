@@ -60,25 +60,37 @@ export const AppRoutes: React.FC = () => {
           {/* MANAGER routes */}
           <Route element={<ProtectedRoute allowedRoles={[RoleType.MANAGER]} />}>
             <Route path="/decision-ai" element={<ManagerDecisionPage />} />
-            <Route path="/reports" element={<ManagerReportsPage />} />
           </Route>
 
-          {/* ADMIN reports route */}
-          <Route element={<ProtectedRoute allowedRoles={[RoleType.ADMIN]} />}>
-            <Route path="/reports" element={<AdminReportsPage />} />
-          </Route>
-
-          {/* Shared /settings route theo role */}
+          {/* Shared /reports route theo role (ADMIN & MANAGER) */}
           <Route
-            path="/settings"
             element={
-              user?.role === RoleType.MANAGER ? (
-                <ManagerSettingsPage />
-              ) : (
-                <AdminSettingsPage />
-              )
+              <ProtectedRoute
+                allowedRoles={[RoleType.ADMIN, RoleType.MANAGER]}
+              />
             }
-          />
+          >
+            <Route
+              path="/reports"
+              element={
+                user?.role === RoleType.MANAGER ? (
+                  <ManagerReportsPage />
+                ) : (
+                  <AdminReportsPage />
+                )
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                user?.role === RoleType.MANAGER ? (
+                  <ManagerSettingsPage />
+                ) : (
+                  <AdminSettingsPage />
+                )
+              }
+            />
+          </Route>
         </Route>
       </Route>
 

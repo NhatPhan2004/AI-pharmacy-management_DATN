@@ -126,7 +126,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -192,7 +192,7 @@
 }
 
 .alertSub {
-  font-size: 12.5px;
+  font-size: 11px;
   color: #5b706a;
   margin-top: 4px;
 }
@@ -255,6 +255,13 @@
   font-weight: 700;
   font-size: 15px;
   color: #a7f3d0;
+  margin-bottom: 14px;
+}
+
+.aiBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .aiBody p {
@@ -277,4 +284,100 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+.badgeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.aiModelTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #e6f4ef;
+  color: #0a3d33;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.alertMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.alertTitleLine {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.metaChip {
+  font-size: 11px;
+  font-weight: 600;
+  color: #3b524b;
+  background: #eef4f1;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.batchCode {
+  font-size: 12px;
+  background: #f1f5f9;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.tagCritical {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.progressTrack {
+  margin-top: 8px;
+  height: 6px;
+  width: 100%;
+  max-width: 430px;
+  background: #e6eeeb;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: linear-gradient(90deg, #d97706 0%, #0f766e 100%);
+  border-radius: 999px;
+}
+
+.insightBlock {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 12px 14px;
+
+  p {
+    margin: 6px 0 0;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #eef9f5;
+  }
+}
+
+.insightLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #a7f3d0;
 }
